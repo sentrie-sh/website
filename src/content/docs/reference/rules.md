@@ -10,7 +10,7 @@ A rule defines a single named decision: an optional `when` guard, an optional `d
 ```text
 rule IDENT [ : type ] = [ default expr ] [ when expr ] { stmt* yield expr }
 
-contribute IDENT [ when expr ] { stmt* yield expr }
+contribute IDENT [ as IDENT ] [ when expr ] { stmt* yield expr }
 ```
 
 - **IDENT:** Rule name (identifier). Must be unique within the [policy](/reference/policies). Used when exporting (`export decision of IDENT`) and when other rules in the same policy reference it.

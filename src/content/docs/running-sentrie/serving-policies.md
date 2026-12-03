@@ -280,6 +280,7 @@ A policy request in which every rule evaluated is HTTP **200** with a `decisions
     - `value`: The actual value of the decision (any JSON-serializable type)
   - `attachments`: Any attachments exported by the rule (dict of string to any); `null` when the rule failed
   - `trace`: Execution trace information (object, optional)
+  - `contributions`: Present only when the rule has [named contributions](/reference/contributions#naming-contributions) and did not fail. One entry per named contribution, in declaration order, with `name`, `outcome` (`applied`, `skipped_when_false`, `skipped_when_unknown` or `skipped_undefined`), and for an applied one either `valueIndex` (list rules) or `state` (boolean and trinary rules)
   - `error`: Present only when this rule failed; see [When a Rule Fails](#when-a-rule-fails)
 
 **Decision States:**

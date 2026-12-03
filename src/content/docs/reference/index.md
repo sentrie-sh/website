@@ -118,7 +118,7 @@ A policy can contain (in grouped order; comments anywhere):
 - **Pack data**: `data IDENT (':' primitive/shape)? ('as' IDENT)?`
 - **Use statements**: `use { function1, function2 } from source as alias`
 - **Rules**: `rule IDENT (: type)? = ...`
-- **Contributions**: `contribute IDENT (when expr)? { ... }`, adding to a rule declared with a `list[T]`, `boolean` or `trinary` type
+- **Contributions**: `contribute IDENT (as IDENT)? (when expr)? { ... }`, adding to a rule declared with a `list[T]`, `boolean` or `trinary` type
 - **Shapes**: `shape IDENT { ... }` (policy-local; body section)
 - **Variables**: `let IDENT : primitive/shape = expr`
 - **Exports**: `export decision of IDENT`
