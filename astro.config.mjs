@@ -196,6 +196,10 @@ export default defineConfig({
               slug: "reference/rules",
             },
             {
+              label: "Composing Rules",
+              slug: "reference/composing-rules",
+            },
+            {
               label: "Derives",
               slug: "reference/derives",
             },

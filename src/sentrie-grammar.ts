@@ -13,7 +13,7 @@ export const sentrieGrammar = {
     // Keywords - Program Structure
     {
       name: 'keyword.control.sentrie',
-      match: String.raw`\b(namespace|policy|rule|fact|let|export|import|use|from|as|default|when|yield|shape|attach|decision|of|with|contribute|derive|transform|title|description|version|tag)\b`
+      match: String.raw`\b(namespace|policy|rule|fact|let|export|import|use|from|as|default|when|yield|shape|attach|decision|of|with|derive|transform|title|description|version|tag)\b`
     },
 
     // Keywords - contextual: `data` declares pack data only at the start of a statement
