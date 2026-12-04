@@ -5,10 +5,6 @@ description: "Building a decision from named check rules: ordered findings with 
 
 A [rule](/reference/rules)'s result comes only from its own declaration: its `when`, its `default` and its body. To build a decision from several independent checks, give each check its own named rule and combine them, by name, in the rule that decides. Someone reading that rule sees every route to its decision.
 
-:::caution[Breaking change]
-The `contribute` statement was removed before the first release. A pack that still uses it fails to load with a parse error at the `contribute` line, such as `unexpected token 'Ident'`. Rewrite each contribution as a named rule and refer to it from the rule it used to add to, as shown below. `contribute` is no longer a reserved word, so it can be used as an ordinary name.
-:::
-
 ## A worked example
 
 This policy denies access to a disabled account or to a user outside the EU, lets an admin through anyway, and reports every denial finding with a stable id:
@@ -97,18 +93,3 @@ Decide for each check what a missing value means, and write it into the check:
 - A check that denies on a flag, like `account_disabled`, fires only when the flag is `true`. A missing `disabled` adds no finding.
 - A check that needs positive evidence, like `region_allowed`, fails closed. A missing `region` is not `"eu"`, so it produces `region_not_allowed` and `allow` is `false`.
 - An override grants nothing without evidence. A missing `admin` leaves `admin_override` `false`, and so does a value that is not the boolean `true`, such as the string `"true"`: `{ "user": { "disabled": true, "region": "eu", "admin": "true" } }` gives `false` with `account_disabled`.
-
-## Rewriting a contribution
-
-A list rule that took contributions:
-
-```text
-rule deny: list[string] = []
-contribute deny when user.disabled { yield "user disabled" }
-contribute deny when user.region != "eu" { yield "region not allowed" }
-
-rule allow: boolean = count(deny) == 0
-contribute allow when user.admin { yield true }
-```
-
-becomes one named rule per check, combined where the decision is made, as in the [worked example](#a-worked-example). Name the override in `allow`, and decide how each check treats missing data: `when user.region != "eu"` does not hold when `region` is missing, so that `deny` rule let a user with no region through.

@@ -115,10 +115,6 @@ A declared type is checked against the rule's body and its `default`. With `user
 
 A rule's result comes only from its own declaration: its `when`, its `default` and its body. To build a decision from several independent checks, give each check its own named rule and combine them in the rule that decides, so every route to the decision is visible where that rule is declared. See [Composing Rules](/reference/composing-rules) for a worked example that collects denial findings and applies an admin override.
 
-:::caution[Breaking change]
-The `contribute` statement was removed before the first release. A pack that uses it no longer parses. Rewrite each contribution as a named rule and refer to it from the rule it used to add to. `contribute` is no longer a reserved word, so it can be used as an ordinary name.
-:::
-
 ## When a Rule Fails
 
 A rule can fail while it is evaluated, for example on a division by zero or a value that does not match a declared type. The failure belongs to that rule alone: its decision is `unknown`, its attachments are `null` (also when only an attachment failed), it carries an `error` object next to its output, and every other rule of the policy is still evaluated and reported.
