@@ -73,7 +73,7 @@ export derive IDENT
 - **[Namespaces](/reference/namespaces):** One namespace per file, FQN syntax, placement, visibility of shapes and policies, cross-namespace reference.
 - **[Policies](/reference/policies):** Policy block, statement order (facts, let, use, rules, export), evaluation.
 - **[Rules](/reference/rules):** Rule syntax, when/default/body, outcome type, truthiness, cross-references.
-- **[Contributions](/reference/contributions):** `contribute` statements, which contributions apply, how they combine with a list, boolean or trinary rule, and errors.
+- **[Composing Rules](/reference/composing-rules):** Building a decision from named check rules, with ordered findings and an explicit override.
 - **[Facts](/reference/facts):** Required/optional facts, type, alias, default, binding at evaluation, import binding.
 - **[Pack data](/reference/pack-data):** Static reference data from the pack's `[data]` table, `data` declarations, typing and errors.
 - **[Intermediate values (let)](/reference/let):** let syntax, scoping, immutability, type validation.
@@ -118,7 +118,6 @@ A policy can contain (in grouped order; comments anywhere):
 - **Pack data**: `data IDENT (':' primitive/shape)? ('as' IDENT)?`
 - **Use statements**: `use { function1, function2 } from source as alias`
 - **Rules**: `rule IDENT (: type)? = ...`
-- **Contributions**: `contribute IDENT (when expr)? { ... }`, adding to a rule declared with a `list[T]`, `boolean` or `trinary` type
 - **Shapes**: `shape IDENT { ... }` (policy-local; body section)
 - **Variables**: `let IDENT : primitive/shape = expr`
 - **Exports**: `export decision of IDENT`
@@ -187,16 +186,9 @@ rule calculateDiscount = default 0 {
 }
 ```
 
-### Contributions
+### Composing rules
 
-A rule declared as `list[T]`, `boolean` or `trinary` can be added to with `contribute`. See [Contributions](/reference/contributions).
-
-```sentrie
-rule deny: list[string] = []
-contribute deny when user.disabled { yield "user disabled" }
-```
-
-`contribute` is a reserved keyword, so it cannot be used as a rule, fact, policy, shape or let name, or as the first segment of a namespace. It can still be a field name, as in `user.contribute`.
+A rule's result comes only from its own declaration. To combine several checks, give each its own rule and refer to them by name in the rule that decides. See [Composing Rules](/reference/composing-rules).
 
 ## Expressions
 

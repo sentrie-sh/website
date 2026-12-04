@@ -9,12 +9,10 @@ A rule defines a single named decision: an optional `when` guard, an optional `d
 
 ```text
 rule IDENT [ : type ] = [ default expr ] [ when expr ] { stmt* yield expr }
-
-contribute IDENT [ when expr ] { stmt* yield expr }
 ```
 
 - **IDENT:** Rule name (identifier). Must be unique within the [policy](/reference/policies). Used when exporting (`export decision of IDENT`) and when other rules in the same policy reference it.
-- **type:** Optional. Declares the type of the rule's result, e.g. `rule score: number = ...`. Required before the rule can take [contributions](/reference/contributions).
+- **type:** Optional. Declares the type of the rule's result, e.g. `rule score: number = ...`.
 - **default expr:** Optional. Evaluated only when `when` is not truthy; result becomes the rule outcome. If omitted and `when` is not truthy, outcome is `unknown`.
 - **when expr:** Optional. Guard; must evaluate to a [trinary](/reference/trinary) or value treated as truthy/falsy. If omitted, treated as truthy (body always runs). If present and not truthy, body is skipped and `default` (or `unknown`) is used.
 - **Body:** Block of statements ending with exactly one `yield expr`. When the body runs, it must reach that `yield`; the expression’s value is the rule outcome.
@@ -113,18 +111,13 @@ rule score: number = default 0 when user.active {
 
 A declared type is checked against the rule's body and its `default`. With `user.score` set to `7` the rule above yields `7`; with `"high"` the evaluation fails with `value high is not a number`; and when `user.active` is false it falls back to the `default`, `0`. A value that is undefined, or a `when` that does not hold with no `default`, is not checked. Typed `let` declarations and derive and lambda return types treat undefined the same way; see [Intermediate Values](/reference/let#typed-let-and-undefined). Shape fields differ: an optional field holding undefined is treated as omitted, and a required one counts as missing; see [Shapes](/reference/shapes#field-modifiers-complex-shapes).
 
-A declared type is optional for most rules, but a rule must declare one before other statements can [contribute](/reference/contributions) to it.
+## Composing Rules
 
-## Contributing to a Rule
+A rule's result comes only from its own declaration: its `when`, its `default` and its body. To build a decision from several independent checks, give each check its own named rule and combine them in the rule that decides, so every route to the decision is visible where that rule is declared. See [Composing Rules](/reference/composing-rules) for a worked example that collects denial findings and applies an admin override.
 
-A rule declared as `list[T]`, `boolean` or `trinary` can take values from `contribute` statements elsewhere in its policy. A list rule gains one element from each contribution that applies, and a boolean or trinary rule combines each one with `or`:
-
-```sentrie
-rule deny: list[string] = []
-contribute deny when user.disabled { yield "user disabled" }
-```
-
-See [Contributions](/reference/contributions) for when a contribution applies, how contributions combine, where the combined value is visible, and the errors.
+:::caution[Breaking change]
+The `contribute` statement was removed before the first release. A pack that uses it no longer parses. Rewrite each contribution as a named rule and refer to it from the rule it used to add to. `contribute` is no longer a reserved word, so it can be used as an ordinary name.
+:::
 
 ## When a Rule Fails
 
@@ -197,4 +190,4 @@ Before you implement this, keep a few boundaries in mind:
 - **Rules in same policy:** Can reference other rules by name (e.g. `yield isAdmin`). No import needed. Exported rules can be invoked from the CLI/API or [imported](/language-concepts/policy-composition) from other policies.
 - **No default and non-truthy when:** If there is no `default` and `when` is not truthy, the outcome is `unknown`.
 - **Recursion:** Rule evaluation is bounded by the language; unbounded recursion is not allowed.
-- **Contributions:** A rule declared as `list[T]`, `boolean` or `trinary` can be added to with `contribute`. `contribute` is a reserved keyword. See [Contributions](/reference/contributions).
+- **Composition:** A rule's result comes only from its own declaration. To build a decision from several checks, give each check its own rule and combine them by name. See [Composing Rules](/reference/composing-rules).
