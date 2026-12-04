@@ -23,7 +23,7 @@ Statements inside a policy follow a **fixed grouped order** (comments may appear
 - **Use**: External TypeScript functions via `use` statements (after facts, if any)
 - **Variables**: Intermediate calculations using `let` statements
 - **Rules**: Decision logic with conditions and outcomes with `rule` statements
-- **Contributions**: Additions to a rule's result, made with `contribute` statements (see [Rules](/reference/rules#contributing-to-a-rule))
+- **Contributions**: Additions to a rule's result, made with `contribute` statements (see [Contributions](/reference/contributions))
 - **Exports**: Rule outcomes for external consumption with `export` statements
 
 ## Policy body ordering (required)
@@ -63,7 +63,7 @@ policy policyName {
 | `let` | No | After facts | Intermediate values. Scoped to the policy block; visible to all rules in the policy. |
 | `use` | No | After let | Import TypeScript modules (e.g. `use { sha256 } from @sentrie/hash`). See [Functions](/reference/functions). |
 | `rule` | Yes (≥1) | After use | Decision logic. At least one rule must be declared. |
-| `contribute` | No | After the rule it names | Adds to a rule declared with a `list[T]`, `boolean` or `trinary` type. See [Rules](/reference/rules#contributing-to-a-rule). |
+| `contribute` | No | After the rule it names | Adds to a rule declared with a `list[T]`, `boolean` or `trinary` type. See [Contributions](/reference/contributions). |
 | `export decision of` | Yes (≥1) | After rules | Expose a rule for execution (CLI/API) or for [import](/language-concepts/policy-composition) from other policies. The identifier after `of` must be the name of a rule in the same policy. |
 
 **Returns:** N/A (container). Evaluation returns the result of the invoked rule (the one targeted by the CLI, API, or import). The policy itself does not “return” a value; the exported rule does.

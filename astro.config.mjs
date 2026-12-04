@@ -196,6 +196,10 @@ export default defineConfig({
               slug: "reference/rules",
             },
             {
+              label: "Contributions",
+              slug: "reference/contributions",
+            },
+            {
               label: "Derives",
               slug: "reference/derives",
             },

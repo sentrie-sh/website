@@ -73,6 +73,7 @@ export derive IDENT
 - **[Namespaces](/reference/namespaces):** One namespace per file, FQN syntax, placement, visibility of shapes and policies, cross-namespace reference.
 - **[Policies](/reference/policies):** Policy block, statement order (facts, let, use, rules, export), evaluation.
 - **[Rules](/reference/rules):** Rule syntax, when/default/body, outcome type, truthiness, cross-references.
+- **[Contributions](/reference/contributions):** `contribute` statements, which contributions apply, how they combine with a list, boolean or trinary rule, and errors.
 - **[Facts](/reference/facts):** Required/optional facts, type, alias, default, binding at evaluation, import binding.
 - **[Pack data](/reference/pack-data):** Static reference data from the pack's `[data]` table, `data` declarations, typing and errors.
 - **[Intermediate values (let)](/reference/let):** let syntax, scoping, immutability, type validation.
@@ -188,7 +189,7 @@ rule calculateDiscount = default 0 {
 
 ### Contributions
 
-A rule declared as `list[T]`, `boolean` or `trinary` can be added to with `contribute`. See [Rules](/reference/rules#contributing-to-a-rule).
+A rule declared as `list[T]`, `boolean` or `trinary` can be added to with `contribute`. See [Contributions](/reference/contributions).
 
 ```sentrie
 rule deny: list[string] = []
