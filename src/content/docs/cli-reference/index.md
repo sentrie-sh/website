@@ -12,7 +12,7 @@ The Sentrie CLI runs policy evaluations, initializes packs, serves the HTTP API,
 | [sentrie exec](/cli-reference/exec) | Execute a policy or rule with facts. |
 | [sentrie bench](/cli-reference/bench) | Measure how long a policy or rule takes to evaluate. |
 | [sentrie init](/cli-reference/init) | Create a new policy pack in the current directory. |
-| [sentrie pack describe](/cli-reference/pack-describe) | Report what a pack contains, as text or JSON, without evaluating it. |
+| [sentrie pack describe](/cli-reference/pack-describe) | Report what a pack, or one item in it, contains, as text or JSON, without evaluating it. |
 | [sentrie serve](/cli-reference/serve) | Start the HTTP server for policy evaluation. |
 | [sentrie validate](/cli-reference/validate) | Validate pack structure, syntax, and types. |
 
@@ -89,7 +89,7 @@ See the [fmt command documentation](/cli-reference/fmt) for details.
 
 ### `pack describe`
 
-Report what a pack requires, declares and exports, without evaluating anything.
+Report what a pack, or one item in it, requires, declares and exports, without evaluating anything.
 
 See the [pack describe command documentation](/cli-reference/pack-describe) for details.
 
