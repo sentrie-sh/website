@@ -323,6 +323,10 @@ export default defineConfig({
             { label: "sentrie fmt", slug: "cli-reference/fmt" },
             { label: "sentrie bench", slug: "cli-reference/bench" },
             { label: "sentrie init", slug: "cli-reference/init" },
+            {
+              label: "sentrie pack describe",
+              slug: "cli-reference/pack-describe",
+            },
             { label: "sentrie serve", slug: "cli-reference/serve" },
             { label: "sentrie validate", slug: "cli-reference/validate" },
           ],
