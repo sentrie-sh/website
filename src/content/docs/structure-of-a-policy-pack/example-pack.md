@@ -436,7 +436,7 @@ Now that you understand the structure:
 1. **Customize the IP ranges** in `ip_utils.ts` for your needs
 2. **Add more rules** to the authorization policy
 3. **Create additional policies** for different use cases
-4. **Test your pack** using the Sentrie CLI or HTTP API
+4. **Test your pack** using the Sentrie CLI or HTTP API. This pack uses modules, so grant them in a [runfile](/reference/runfile), or pass `--dev-capabilities` while developing
 
 For more information, see:
 
