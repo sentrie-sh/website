@@ -64,7 +64,7 @@ The runfile names credentials and never holds them, so you can commit it. The va
 
 ## Binds
 
-A bind is one dataset on a port, and the declarations that it feeds. You choose its name too. It appears in traces and in `/health/deep`, so `default`, the name used there for a pack's own files, is not allowed.
+A bind is one dataset on a port, and the declarations that it feeds. You choose its name too. It appears in traces and in `/health/deep`, so `default` and `data-file`, the names used there for values that no bind delivers, are not allowed.
 
 | Key | Required | Meaning |
 | :-- | :------- | :------ |
@@ -108,11 +108,35 @@ Leave the default out if the pack must not decide without the real data. An empt
 
 `validate` checks ports and binds against the pack. It loads nothing, and the token does not have to be set.
 
+## Supplying Data From a File
+
+[`exec`](/cli-reference/exec) and [`bench`](/cli-reference/bench) can take data from a file, to test a policy, to repeat a decision, or to run without the source:
+
+```bash
+sentrie exec com/example/flags/beta --data-file ./data.json --facts '{"user":"ann"}'
+```
+
+`data.json` is an object whose keys are the full names of declarations:
+
+```json
+{
+  "com/example/flags/flags": { "beta": true }
+}
+```
+
+- The file wins over a `default` and over a bind. If it has all the data of a bind, that source is not contacted and its token is not needed.
+- It works without a runfile.
+- Each value must have the declared type. A name that the pack does not declare is an error.
+- The values never go stale.
+- Traces show the bind `data-file` and the SHA-256 of the file, so such a decision does not pass for one made with live data.
+
+`serve` does not have this flag.
+
 ## Staleness
 
 `max_age` belongs to the pack: it says how old a value its policies can accept. `refresh` belongs to the deployment. `max_age` counts from the start of the load that last delivered or confirmed the value.
 
-Set `refresh` well below `max_age`, so that a few failed loads do not matter. Sentrie warns when it is not shorter:
+Set `refresh` well below `max_age`, so that a few failed loads do not matter. `serve` and `validate` warn when it is not shorter:
 
 ```text
 warning: data 'com/example/flags/flags' goes stale between two loads: its max_age is 30m0s and [port.config_api] refreshes every 1h0m0s

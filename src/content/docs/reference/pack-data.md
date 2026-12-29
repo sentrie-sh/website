@@ -82,6 +82,7 @@ In this version a `default` is the only way to supply a value.
 
 - The path is relative to the pack root and must stay inside it. `..` and symbolic links that lead outside are rejected
 - The file holds exactly one JSON document and is at most 16 MiB
+- Integers that fit in 64 bits are read exactly, as they are [in facts](/reference/arithmetic-operations#large-integers-in-facts)
 - Several declarations may name the same file
 
 ## Reading Data
@@ -192,6 +193,8 @@ A declaration without a value, in `exec` or `bench`:
 ```text
 Error: data 'com/example/access/flags' at access.sentrie:3:1-11 has no value: it declares no default, and no bind in a runfile feeds it
 ```
+
+While testing, you can supply a value with [`--data-file`](/reference/external-data#supplying-data-from-a-file).
 
 ## Moving From the `[data]` Table
 

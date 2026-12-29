@@ -26,6 +26,7 @@ sentrie bench <FQN> [OPTIONS]
 | `--benchtime` | string | No | Duration (`1s`) or exact count (`200x`). Default: `1s`. |
 | `--count` | int | No | Repeat the measurement this many times. Default: `1`. |
 | `--eval-timeout` | duration | No | Deadline for one decision; `0` disables it. Default: `10s`. |
+| `--data-file` | path | No | JSON file with values for [data declarations](/reference/pack-data), by full name. Used instead of their defaults and sources. See [Supplying Data From a File](/reference/external-data#supplying-data-from-a-file). |
 | `--run` | path | No | [Runfile](/reference/runfile) saying what the pack may use. Default: `SENTRIE_RUN`; without either, nothing is granted. |
 | `--dev-capabilities` | bool | No | Let the pack use everything it asks for. For development only. Default: `false`. See [While developing](/reference/runfile#while-developing). |
 | `--skip-engine-check` | bool | No | Do not check the pack's `[engine]` version constraint against this binary. Default: `false`. See [`[engine]`](/structure-of-a-policy-pack/packfile#engine-optional). |

@@ -8,7 +8,7 @@ When you want to run a policy from the command line (to test a rule, debug a dec
 Here is the basic syntax:
 
 ```bash
-sentrie exec <TARGET> [ --pack-location <PATH> ] [ --facts <JSON> ] [ --fact-file <PATH> ] [ --output (table|json) ] [ --run <PATH> ] [ --dev-capabilities ] [ --skip-engine-check ]
+sentrie exec <TARGET> [ --pack-location <PATH> ] [ --facts <JSON> ] [ --fact-file <PATH> ] [ --data-file <PATH> ] [ --output (table|json) ] [ --run <PATH> ] [ --dev-capabilities ] [ --skip-engine-check ]
 ```
 
 **TARGET** is required: `namespace/policy` or `namespace/policy/rule`. The rest are optional: pack directory, inline facts, fact file, output format, and runfile.
@@ -23,6 +23,7 @@ You can customize the run using the following options:
 | `--pack-location` | path | No | Directory containing the policy pack. Default: `./`. |
 | `--facts` | JSON string | No | Inline facts. Keys are the facts' declared names, not their `as` aliases. Merged over `--fact-file`; `--facts` wins. |
 | `--fact-file` | path | No | Path to JSON file; top-level object gives facts. Loaded first; `--facts` is merged over it. |
+| `--data-file` | path | No | JSON file with values for [data declarations](/reference/pack-data), by full name. Used instead of their defaults and sources. See [Supplying Data From a File](/reference/external-data#supplying-data-from-a-file). |
 | `--output` | enum | No | `table` or `json`. Default: `table`. |
 | `--run` | path | No | [Runfile](/reference/runfile) saying what the pack may use. Default: `SENTRIE_RUN`; without either, nothing is granted. |
 | `--dev-capabilities` | bool | No | Let the pack use everything it asks for. For development only. Default: `false`. See [While developing](/reference/runfile#while-developing). |
@@ -72,6 +73,18 @@ sentrie exec docs/facts/access --fact-file ./base-facts.json --facts '{"user":{"
 ```
 
 A list is not merged: `--facts '{"tags":["b"]}'` over a file with `"tags":["a"]` gives `["b"]`.
+
+### Trying a policy with other data
+
+The pack reads its data from a service, and you want to see a decision for data of your own, or run without the service. Put the values in a file, by the full name of each declaration:
+
+```json
+{"com/example/flags/flags": {"beta": true}}
+```
+
+```bash
+sentrie exec com/example/flags/beta --data-file ./data.json --facts '{"user":"ann"}'
+```
 
 ### Running from a different pack directory and piping JSON
 
