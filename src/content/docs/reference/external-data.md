@@ -1,6 +1,6 @@
 ---
 title: "External Data"
-description: "Load data from an HTTPS service into a running policy pack: ports, binds, refresh, staleness and what a decision does while data is loading."
+description: "Load data from an HTTPS service into a policy pack, or push it into a running server: ports, binds, staleness and what a decision does without data."
 ---
 
 A pack [declares the data it needs](/reference/pack-data). The [runfile](/reference/runfile) says where that data comes from. Policies never fetch anything themselves, so the same pack can read a bundled file on your laptop and a live service in production.
@@ -50,11 +50,11 @@ Sentrie now loads `https://config.internal/v1/flags?env=prod` at startup and eve
 
 ## Ports
 
-A port is a connection to a source. You choose its name.
+A port is a connection to a source. You choose its name. This is a port that Sentrie loads data from; for one that receives data, see [Pushing Data](#pushing-data).
 
 | Key | Required | Meaning |
 | :-- | :------- | :------ |
-| `adapter` | Yes | How data arrives. `"https"` is the only one in this release. |
+| `adapter` | Yes | `"https"`. |
 | `url` | Yes | The address of the source. It must start with `https://`. `http://` is accepted only for `localhost` and loopback addresses, for example for a sidecar. |
 | `refresh` | Yes | The time between the starts of two loads. At least `"1s"`. |
 | `timeout` | No | The limit on one load, from the request to the last byte. `"5s"` by default. |
@@ -69,14 +69,14 @@ A bind is one dataset on a port, and the declarations that it feeds. You choose 
 | Key | Required | Meaning |
 | :-- | :------- | :------ |
 | `port` | Yes | The name of the port. |
-| `path` | Yes | The path of the dataset under the port's `url`. It starts with `/` and can have a query. |
+| `path` | Yes | The path of the dataset under the port's `url`. It starts with `/` and can have a query. A bind on a push port has none. |
 | `data` | Yes | The full names of the declarations to feed. |
 
 One dataset can feed several declarations, and is loaded once. A declaration can be in only one bind.
 
 ## What the Source Must Return
 
-- Status `200` and one JSON document of at most 16 MiB. Redirects are not followed, so give the final address.
+- Status `200` and one JSON document of at most 16 MiB, with no name twice in the same object. Redirects are not followed, so give the final address.
 - Preferably an `ETag`. Sentrie sends it back in `If-None-Match`, and a `304` confirms the data it already has.
 
 Each declaration checks the document against its own type. If a declaration rejects it, that declaration keeps its last value and the others take the new one.
@@ -107,6 +107,86 @@ Leave the default out if the pack must not decide without the real data. An empt
 `exec` and `bench` load every bind once and wait for all of them before they evaluate. Data that does not load has its `default`, and the command prints a warning. If it has none, the command fails. `bench` does not load again, so a run that lasts longer than a `max_age` fails.
 
 `validate` checks ports and binds against the pack. It loads nothing, and the token does not have to be set.
+
+## Pushing Data
+
+With a push port, your own services send data to a running `serve`:
+
+```toml
+[port.entitlements_feed]
+adapter = "push"
+auth = { bearer = { env = "FEED_TOKEN" } }
+max_body = "10MB"
+
+[bind.entitlements]
+port = "entitlements_feed"
+data = ["acme/authz/entitlements"]
+```
+
+| Key | Required | Meaning |
+| :-- | :------- | :------ |
+| `adapter` | Yes | `"push"`. |
+| `auth` | Yes | The environment variable that holds the token writers must present. `serve` does not start if it is not set. |
+| `max_body` | No | The largest request to accept, such as `"500KB"` or `"16MiB"`. `"16MiB"` by default. |
+
+A writer first sends the whole dataset, addressed by the name of the bind:
+
+```bash
+curl -X PUT http://localhost:7530/data/entitlements \
+  -H "Authorization: Bearer $FEED_TOKEN" \
+  -d '{"ann": ["reports"], "bob": ["reports", "billing"]}'
+```
+
+```json
+{"bind":"entitlements","version":"1"}
+```
+
+After that it can also change single keys:
+
+| Request | Effect |
+| :------ | :----- |
+| `PUT /data/<bind>` | Replaces the dataset with the JSON document in the body. |
+| `PATCH /data/<bind>` | Sets each top-level key of the JSON object in the body and keeps the others. `null` is a value; it does not remove a key. |
+| `DELETE /data/<bind>/<key>` | Removes one top-level key. Write a `/` in the key as `%2F`. It succeeds if there is none. |
+
+The next decision sees the change. A decision that is already running keeps the data it started with.
+
+`version` counts the accepted writes of the bind. Traces and `/health/deep` show it.
+
+`max_age` counts from the last accepted write of any key. It shows that the writer is alive, not that each key is recent, so send the whole dataset again from time to time.
+
+### Where Writers Connect
+
+`serve` takes writes on an address of its own, `localhost:7530` unless you set [`--data-listen` and `--data-port`](/cli-reference/serve#data-port-and-data-listen). It is separate from the decision API, so you can keep callers who only need decisions away from it. It opens only if a bind uses a push port.
+
+It serves plain HTTP. Put a proxy with TLS in front of it before you open it to a network, or the token can be read on the way.
+
+### When a Write Is Refused
+
+A refused write changes nothing. The answer is a problem document that says why:
+
+| Status | Reason |
+| :----- | :----- |
+| `400` | The body is not one JSON document, names a key twice, or a `PATCH` is not an object. |
+| `401` | The token is missing or wrong. |
+| `404` | The port that the token belongs to has no such bind. |
+| `409` | A `PATCH` or `DELETE` came before the first `PUT`, or the dataset is not an object. |
+| `413` | The body is larger than `max_body`. |
+| `422` | A declaration that the bind feeds rejects the data because of its type. No declaration takes it. |
+
+### Before the First Push
+
+Nothing is loading, so a rule that reads the data does not wait. It gets the `default`, or fails at once with status `503`.
+
+`PATCH` is refused until the first `PUT`, so a rule never mistakes a key that has not been sent yet for one that does not exist.
+
+:::note[Restarts and replicas]
+`serve` keeps pushed data in memory only. After a restart, writers must send the whole dataset again. Until they do, a declaration with a `default` answers from it, and `/health/deep` is healthy.
+
+With several replicas, each one needs every write. `/health/deep` answers `503` until data without a default has arrived, and a load balancer sends nothing to a server that is not ready. Writers must therefore reach each replica directly. In Kubernetes, use a headless Service with `publishNotReadyAddresses: true`.
+:::
+
+`exec` and `bench` cannot receive data. They use the default with a warning, or fail. Supply the data from a file instead.
 
 ## Supplying Data From a File
 

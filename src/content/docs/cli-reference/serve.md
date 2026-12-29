@@ -8,7 +8,7 @@ When you need to evaluate policies over HTTP (e.g. from a backend or API gateway
 Here is the basic syntax:
 
 ```bash
-sentrie serve [--pack-location <PATH>] [--http-port <INT>] [--http-listen <ADDR> ...] [--http-max-body-bytes <INT>] [--run <PATH>] [--dev-capabilities]
+sentrie serve [--pack-location <PATH>] [--http-port <INT>] [--http-listen <ADDR> ...] [--http-max-body-bytes <INT>] [--data-port <INT>] [--data-listen <ADDR> ...] [--run <PATH>] [--dev-capabilities]
 ```
 
 All options are optional: pack directory defaults to the current directory, port to `7529`, listen address to localhost (`--http-listen local`), and the request body limit to 1 MiB. Without a [runfile](/reference/runfile) the pack is granted nothing, so a pack that uses builtins or modules needs `--run`.
@@ -23,6 +23,8 @@ You can customize where the pack is loaded from and how the server listens using
 | `--pack-location` | string   | `./`        | Directory containing policy files |
 | `--http-listen`   | []string | `["local"]` | Address(es) to listen on          |
 | `--http-max-body-bytes` | int | `1048576` | Largest request body to accept, in bytes; `0` means no limit |
+| `--data-port` | int | `7530` | Port to accept [pushed data](/reference/external-data#pushing-data) on |
+| `--data-listen` | []string | `["local"]` | Address(es) to accept pushed data on |
 | `--run` | path | -  | [Runfile](/reference/runfile) saying what the pack may use; default: `SENTRIE_RUN` |
 | `--dev-capabilities` | bool | `false`  | Let the pack use everything it asks for; development only |
 | `--skip-engine-check` | bool | `false`  | Do not check the pack's `[engine]` version constraint against this binary |
@@ -135,6 +137,18 @@ sentrie serve --http-max-body-bytes 4194304
 - The value is a plain integer number of bytes; suffixes such as `MiB` are not accepted.
 - `0` disables the limit. Use it only behind a proxy that enforces its own limit, because an unlimited body lets any caller make the server read as much as it is sent.
 - A negative value is rejected at startup: `invalid --http-max-body-bytes -1: must not be negative; use 0 for no limit`.
+
+### --data-port and --data-listen
+
+Where the server accepts [pushed data](/reference/external-data#pushing-data). It listens there only if a bind in the runfile uses a push port. `--data-listen` takes the same values as [`--http-listen`](#http-listen).
+
+```bash
+sentrie serve --run ./sentrie.run.toml --data-listen 10.0.0.5 --data-port 9000
+```
+
+**Default**: port `7530`, on localhost only
+
+**Errors**: If the address cannot be bound, `serve` exits non-zero with `invalid or unusable --data-listen/--data-port: <cause>`.
 
 ### --run
 
