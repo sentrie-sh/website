@@ -1,144 +1,203 @@
 ---
 title: Pack Data
-description: "Static reference data that ships with a pack: the [data] table, data declarations, typing, and errors."
+description: "Reference data that policies read by name: data declarations, bundled defaults, exports, typing, readiness and errors."
 ---
 
-[Facts](/reference/facts) arrive with each request. **Pack data** is the other kind of input: static reference data that ships with the pack, such as a role table or an allowlist. A pack lists its data files in the `[data]` table of [`sentrie.pack.toml`](/structure-of-a-policy-pack/packfile/#data-optional). Each file is read once, when the pack is loaded.
+[Facts](/reference/facts) arrive with each request. **Pack data** is the other kind of input: reference data that many requests share, such as a role table or an allowlist. A namespace declares it, and policies read it by name.
 
-```toml
-[data]
-roles = "data/roles.json"
-allowlist = "data/allowlist.json"
+```sentrie
+namespace com/example/access
+
+shape Role {
+  grants: list[string]
+}
+
+data roles: dict[Role] default "data/roles.json"
+data allowlist: set[string] default "data/allowlist.json"
+
+export data roles
+
+derive can = (role: string, action: string): boolean => {
+  yield action in data roles[role].grants
+}
+
+policy permissions {
+  fact role: string
+  fact action: string
+  fact ip: string
+
+  let roles = data roles
+
+  rule known = roles[role] is defined
+  rule granted = default false when known {
+    yield can(role, action) and ip in data allowlist
+  }
+
+  export decision of known
+  export decision of granted
+}
 ```
+
+`data/roles.json`:
 
 ```json
 {
-  "admin": ["read", "write", "delete"],
-  "editor": ["read", "write"],
-  "viewer": ["read"]
+  "admin": { "grants": ["read", "write", "delete"] },
+  "viewer": { "grants": ["read"] }
 }
 ```
 
-## Declaring Pack Data
+`data/allowlist.json`:
 
-A policy reads an entry with a `data` declaration in the same block as its facts:
-
-```text
-data <name> (':' <type>)? ('as' <exposed_name>)?
+```json
+["10.0.0.1"]
 ```
 
-```sentrie
-namespace com/example/access
+With `role` set to `"admin"`, `action` to `"delete"` and `ip` to `"10.0.0.1"`, `granted` is `true`.
 
-shape RoleTable dict[list[string]]
-
-policy permissions {
-  fact role: string
-  fact action: string
-
-  data roles: RoleTable
-  data allowlist as allowed_ips
-
-  rule granted = action in roles[role]
-  rule listed = "10.0.0.1" in allowed_ips
-
-  export decision of granted
-  export decision of listed
-}
-```
-
-With `role` set to `"admin"` and `action` set to `"delete"`, `granted` is `true`. With `role` set to `"viewer"` it is `false`. The rule `listed` is `true`.
-
-:::note[Note]
-- `<name>` must be an entry in the pack's `[data]` table
-- The optional type is checked against the loaded value. Without one, the value is used as it was read
-- `as` renames the value inside the policy, the same as it does for a fact. Without `as`, the entry name is used
-- A `data` declaration shares the policy's name space. It cannot reuse the name of a fact, a `let`, a rule or a `use` alias in the same policy; use `as` to pick another name
-- A `data` declaration can sit anywhere in the policy header, among the `fact` or `use` statements, but before the policy body. Only `fact` must come before every `use`
-- `data` is only special at the start of a policy statement. It still works as an ordinary name elsewhere, for example `fact data: dict[any]` or `data.n`
+:::caution[Changed]
+Earlier versions listed data files in a `[data]` table in `sentrie.pack.toml` and declared them inside a policy. Both forms are now errors. See [Moving from the `[data]` table](#moving-from-the-data-table).
 :::
 
-## Typed Pack Data
-
-A typed declaration is checked once, when the executor is built. `sentrie validate`, `sentrie exec` and `sentrie serve` all fail before any request is evaluated, so a mismatch never surfaces in the middle of a decision.
-
-```sentrie
-namespace com/example/access
-
-policy permissions {
-  data roles: list[string]
-
-  rule ok = true
-  export decision of ok
-}
-```
-
-Here `roles` is a JSON object, so the pack is rejected:
+## Declaring Data
 
 ```text
-Error: pack data "roles" in policy com/example/access/permissions does not match its declared type: value map[admin:[read write delete] editor:[read write] viewer:[read]] is not an array at access.sentrie:4:3-27 - expected array
+data <name> (':' <type>)? ('default' <file>)? ('max_age' <duration>)?
 ```
 
-## Pack Data is Read-Only
+A declaration goes in a namespace, next to its shapes and policies. The clauses are optional, but they must come in this order.
 
-Policies cannot change pack data. The value is shared by every evaluation, and a TypeScript module that receives it gets a copy, so a module cannot change what the policy sees.
+| Part | Meaning |
+| :--- | :------ |
+| `<type>` | The value is checked against it. Without one, the value is used as it was read. |
+| `default` | A JSON file in the pack that supplies the value. |
+| `max_age` | How old a value from outside the pack may be, as a duration such as `"30m"` or `"1h30m"`. A `default` never goes stale. |
 
-## Pack Data in Derives
+- The name shares the namespace with its policies, shapes, derives and child namespaces, so it must differ from all of them
+- `data` and `max_age` still work as ordinary names, for example `fact data: string`
 
-A `data` alias cannot be used inside the body of a [derive](/reference/derives/). Pass the value in as an argument instead:
+In this version a `default` is the only way to supply a value.
+
+### Default Files
+
+- The path is relative to the pack root and must stay inside it. `..` and symbolic links that lead outside are rejected
+- The file holds exactly one JSON document and is at most 16 MiB
+- Several declarations may name the same file
+
+## Reading Data
+
+`data <name>` is an expression. Use it in a rule, a `let`, an attachment, a fact default, a lambda or a [derive](/reference/derives/).
 
 ```sentrie
-namespace com/example/access
+let roles = data roles
+rule ok = action in data roles[role].grants
+```
 
-policy permissions {
+A bare name is looked up in the namespace it is written in, never in a parent namespace. In a derive, that is the derive's own namespace.
+
+A `/` after the name continues the name when another name follows it. To divide by a name, use parentheses: `(data total) / n`.
+
+### From Another Namespace
+
+Export the declaration, then read it by its full name. `use` is not needed.
+
+```sentrie
+namespace com/example/billing
+
+policy invoices {
   fact role: string
-  fact action: string
-  data roles
 
-  let table = roles
+  let roles = data com/example/access/roles
 
-  derive allows = (t: dict[any], r: string, a: string) => {
-    yield a in t[r]
-  }
+  rule read = "read" in roles[role].grants
 
-  rule granted = allows(table, role, action)
-  export decision of granted
+  export decision of read
 }
 ```
 
-With `role` set to `"editor"` and `action` set to `"write"`, `granted` is `true`. With `role` set to `"viewer"` and the same action, it is `false`.
+## Typed Data
 
-Reading `roles` directly inside the derive is rejected:
+A default is checked once, when the pack is loaded, so a mismatch never surfaces in the middle of a decision. Shape names in the type belong to the declaring namespace, whoever reads the data. A JSON array declared as `set[T]` becomes a set.
+
+The `let` that reads the data can have a type of its own:
 
 ```sentrie
-namespace com/example/access
+let roles: dict[Role] = data roles
+```
 
-policy permissions {
-  fact role: string
-  data roles
+## Data Does Not Change During a Decision
 
-  let admin = "admin"
+A decision uses one version of the data from start to end. That covers every rule of the policy, the policies it imports and the derives it calls.
 
-  derive can = (r: string) => {
-    yield r in roles[admin]
-  }
+The root of a decision's trace lists what it read, in `meta.data`. The version of a default is the SHA-256 of its file:
 
-  rule granted = can(role)
-  export decision of granted
+```json
+{
+  "data": [
+    {
+      "name": "com/example/access/roles",
+      "bind": "default",
+      "version": "sha256:16475ff7a7b2f9191366b38543be08089fbe0a878ee403551043bc964a0cb6a1"
+    }
+  ]
 }
 ```
 
+Policies cannot change data, and a TypeScript module that receives it gets a copy.
+
+## Data That Is Not Ready
+
+A declaration without a `default` has no value until a [bind in the runfile](/reference/external-data) delivers one. Without either:
+
+| Command | What happens |
+| :------ | :----------- |
+| `validate`, `pack describe` | Accept the pack. |
+| `exec`, `bench` | Refuse to start, and name the declaration. |
+| `serve` | Starts and prints a warning. [`/health/deep`](/running-sentrie/serving-policies#deep-health-check) answers `503` and names the declaration. |
+
+On a running server, a rule that reads data which is not ready waits if that data is being loaded. If the load fails, or none is running, the rule fails. Its decision is `unknown`, and its error has status 503. Rules that do not read that data still answer.
+
+The rule fails, instead of reading `unknown` as a value, so that missing data cannot allow a request. Otherwise `user not in data blocklist` would be `true` for everyone until the list arrived.
+
+## Errors
+
+A bare name reads a `let` or a fact, not data:
+
 ```text
-Error: validation error: derive com/example/access/permissions/can: pack data is not available inside a derive ("roles"); pass it as an argument
+Error: validation error: identifier 'roles' not found at access.sentrie:6:11-16: 'roles' is a data declaration; read it with 'data roles': index error
 ```
 
-## Pack Data Errors
-
-These are rejected before any request is evaluated:
+A name that is not declared, or not exported to the namespace that reads it:
 
 ```text
-Error: validation error: data "teams" at access.sentrie:4:3-13: no such entry in the pack's [data] table: index error
-Error: validation error: data "allowlist" at access.sentrie:10:3-32: the pack declares no [data] table: index error
+Error: validation error: data 'teams' not found at access.sentrie:6:16-21: index error
 ```
 
-The first means the policy names an entry that `[data]` does not list. The second means the pack has no `[data]` table at all. Declaring a `data` name that a fact, `let`, rule or `use` alias already holds is a `conflict` error. A `data` declaration that comes after a rule, `let` or `export` is rejected with `'data' must appear before rules, exports, lets, and shapes`.
+A default that does not match its type:
+
+```text
+Error: default "data/roles.json" of data 'com/example/access/roles' does not match its declared type: value map[admin:map[grants:[read write delete]] viewer:map[grants:[read]]] is not an array at access.sentrie:3:1-51 - expected array
+```
+
+A default file that cannot be used:
+
+```text
+Error: default "data/nope.json" of data 'roles' at access.sentrie:3:20-36: openat data/nope.json: no such file or directory
+Error: default "../roles.json" of data 'roles' at access.sentrie:3:20-35: path escapes the pack root
+Error: default "/etc/hosts" of data 'roles' at access.sentrie:3:20-32: path must be relative to the pack root
+```
+
+A declaration without a value, in `exec` or `bench`:
+
+```text
+Error: data 'com/example/access/flags' at access.sentrie:3:1-11 has no value: it declares no default, and no bind in a runfile feeds it
+```
+
+## Moving From the `[data]` Table
+
+1. Delete the `[data]` table from `sentrie.pack.toml`.
+2. For each entry, add a declaration to the namespace that uses it: `roles = "data/roles.json"` becomes `data roles default "data/roles.json"`. Move the type there too.
+3. In each policy, replace `data roles` with `let roles = data roles`, and `data allowlist as ips` with `let ips = data allowlist`. Put these after the `use` statements.
+4. A derive can now read data directly, so you no longer have to pass the value in.
+
+A list or an argument list that has a name after `data` and no comma, such as `[data roles]`, used to be two elements. It is now one read. Write `[data, roles]`.

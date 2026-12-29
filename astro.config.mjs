@@ -252,6 +252,14 @@ export default defineConfig({
               slug: "reference/security-and-permissions",
             },
             {
+              label: "Runfile",
+              slug: "reference/runfile",
+            },
+            {
+              label: "External Data",
+              slug: "reference/external-data",
+            },
+            {
               label: "Capabilities",
               slug: "reference/capabilities",
             },

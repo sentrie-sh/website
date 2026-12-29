@@ -9,7 +9,7 @@ Start the server with `sentrie serve`. The API exposes health and decision evalu
 ## Syntax
 
 ```bash
-sentrie serve [ --http-port 7529 ] [ --pack-location ./ ] [ --http-listen local | local4 | local6 | network | network4 | network6 | IP... ]
+sentrie serve [ --http-port 7529 ] [ --pack-location ./ ] [ --run FILE ] [ --http-listen local | local4 | local6 | network | network4 | network6 | IP... ]
 ```
 
 ## Endpoints

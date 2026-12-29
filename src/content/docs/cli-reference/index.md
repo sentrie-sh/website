@@ -61,7 +61,8 @@ sentrie bench <FQN> [OPTIONS]
 | `--benchtime`     | string | `1s`    | Measure for a duration (`1s`) or an exact count (`200x`)        |
 | `--count`         | int    | `1`     | Repeat the measurement this many times, one line per run        |
 | `--eval-timeout`  | string | `10s`   | Deadline for evaluating one decision; `0` disables it           |
-| `--capabilities`  | string | -       | Capabilities file limiting builtins and modules                 |
+| `--run`           | string | -       | [Runfile](/reference/runfile) saying what the pack may use (default: `SENTRIE_RUN`) |
+| `--dev-capabilities` | bool | `false` | Let the pack use everything it asks for; development only |
 | `--skip-engine-check` | bool | `false` | Do not check the pack's `[engine]` version constraint against this binary |
 
 #### Examples
@@ -103,6 +104,8 @@ sentrie serve [OPTIONS]
 | `--http-port`     | int      | `7529`      | Port to listen on                 |
 | `--pack-location` | string   | `./`        | Directory containing policy files |
 | `--http-listen`   | []string | `["local"]` | Address(es) to listen on          |
+| `--run`           | string   | -           | [Runfile](/reference/runfile) saying what the pack may use (default: `SENTRIE_RUN`) |
+| `--dev-capabilities` | bool  | `false`     | Let the pack use everything it asks for; development only |
 | `--skip-engine-check` | bool | `false` | Do not check the pack's `[engine]` version constraint against this binary |
 
 #### Examples
@@ -133,6 +136,7 @@ The `serve` command respects these environment variables:
 | `SENTRIE_DEBUG`     | Enable debug logging | `false` |
 | `SENTRIE_LOG_LEVEL` | Log level            | `INFO`  |
 | `SENTRIE_PORT`      | Default port         | `7529`  |
+| `SENTRIE_RUN`       | [Runfile](/reference/runfile), when `--run` is not given | - |
 
 #### Server Behavior
 
@@ -580,7 +584,7 @@ The image downloads the Linux release of Sentrie for the build platform's archit
 
 ```bash
 # Good
-sentrie serve --pack-location ./production-policies
+sentrie serve --pack-location ./production-policies --run ./sentrie.run.toml
 
 # Bad
 sentrie serve --pack-location ./p

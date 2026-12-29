@@ -1,0 +1,157 @@
+---
+title: "External Data"
+description: "Load data from an HTTPS service into a running policy pack: ports, binds, refresh, staleness and what a decision does while data is loading."
+---
+
+A pack [declares the data it needs](/reference/pack-data). The [runfile](/reference/runfile) says where that data comes from. Policies never fetch anything themselves, so the same pack can read a bundled file on your laptop and a live service in production.
+
+The pack:
+
+```sentrie
+-- flags.sentrie
+namespace com/example/flags
+
+data flags: dict[boolean] max_age "30m"
+
+policy beta {
+  fact user: string
+
+  let on = data flags
+
+  rule allow = default false when on["beta"] { yield true }
+
+  export decision of allow
+}
+```
+
+The runfile:
+
+```toml
+# sentrie.run.toml
+[port.config_api]
+adapter = "https"
+url = "https://config.internal/v1"
+refresh = "5m"
+timeout = "2s"
+auth = { bearer = { env = "CONFIG_TOKEN" } }
+
+[bind.flags]
+port = "config_api"
+path = "/flags?env=prod"
+data = ["com/example/flags/flags"]
+```
+
+```bash
+export CONFIG_TOKEN=...
+sentrie serve --pack-location ./policy-pack --run ./sentrie.run.toml
+```
+
+Sentrie now loads `https://config.internal/v1/flags?env=prod` at startup and every five minutes after that, and `data flags` reads the result.
+
+## Ports
+
+A port is a connection to a source. You choose its name.
+
+| Key | Required | Meaning |
+| :-- | :------- | :------ |
+| `adapter` | Yes | How data arrives. `"https"` is the only one in this release. |
+| `url` | Yes | The address of the source. It must start with `https://`. `http://` is accepted only for `localhost` and loopback addresses, for example for a sidecar. |
+| `refresh` | Yes | The time between the starts of two loads. At least `"1s"`. |
+| `timeout` | No | The limit on one load, from the request to the last byte. `"5s"` by default. |
+| `auth` | No | `{ bearer = { env = "NAME" } }` sends the value of the environment variable `NAME` as a bearer token. |
+
+The runfile names credentials and never holds them, so you can commit it. The variable does not need to be in `[capabilities] env`, which is only for what the pack's own code may read.
+
+## Binds
+
+A bind is one dataset on a port, and the declarations that it feeds. You choose its name too. It appears in traces and in `/health/deep`, so `default`, the name used there for a pack's own files, is not allowed.
+
+| Key | Required | Meaning |
+| :-- | :------- | :------ |
+| `port` | Yes | The name of the port. |
+| `path` | Yes | The path of the dataset under the port's `url`. It starts with `/` and can have a query. |
+| `data` | Yes | The full names of the declarations to feed. |
+
+One dataset can feed several declarations, and is loaded once. A declaration can be in only one bind.
+
+## What the Source Must Return
+
+- Status `200` and one JSON document of at most 16 MiB. Redirects are not followed, so give the final address.
+- Preferably an `ETag`. Sentrie sends it back in `If-None-Match`, and a `304` confirms the data it already has.
+
+Each declaration checks the document against its own type. If a declaration rejects it, that declaration keeps its last value and the others take the new one.
+
+## While Data Is Loading
+
+`serve` starts at once and loads in the background. A decision that needs data with no value yet, or with a value older than its `max_age`, waits:
+
+| What happens | Result |
+| :----------- | :----- |
+| The load succeeds | The decision goes on with the new data. |
+| The load fails | The rule fails with status `503`. |
+| The [evaluation timeout](/cli-reference/serve) passes first | The rule fails with status `503`. |
+| No load is running | The rule fails at once with status `503`. |
+
+Rules that do not read that data answer right away. While a value is still fresh, decisions use it and never wait for a refresh.
+
+After a failed load, Sentrie tries again after 1 second, then 2, 4 and so on, but never waits longer than `refresh` or five minutes.
+
+:::caution[The default is the fallback]
+If a declaration has both a `default` and a bind, `serve` answers from the default until a load has succeeded, however long the source is down. It does not replace a loaded value that is older than its `max_age`.
+
+Leave the default out if the pack must not decide without the real data. An empty default for a deny list, for example, lets everyone through while the source is down.
+
+`/health/deep` stays healthy on a default. The only sign there is `"bind": "default"`.
+:::
+
+`exec` and `bench` load every bind once and wait for all of them before they evaluate. Data that does not load has its `default`, and the command prints a warning. If it has none, the command fails. `bench` does not load again, so a run that lasts longer than a `max_age` fails.
+
+`validate` checks ports and binds against the pack. It loads nothing, and the token does not have to be set.
+
+## Staleness
+
+`max_age` belongs to the pack: it says how old a value its policies can accept. `refresh` belongs to the deployment. `max_age` counts from the start of the load that last delivered or confirmed the value.
+
+Set `refresh` well below `max_age`, so that a few failed loads do not matter. Sentrie warns when it is not shorter:
+
+```text
+warning: data 'com/example/flags/flags' goes stale between two loads: its max_age is 30m0s and [port.config_api] refreshes every 1h0m0s
+```
+
+Without a `max_age`, the last good value is used for as long as the source is down.
+
+## Seeing Which Data Was Used
+
+The root of a decision's trace lists the bind and the version of everything the decision read. The version is the source's `ETag`, or the SHA-256 of the document when there is none:
+
+```json
+{
+  "data": [
+    {
+      "name": "com/example/flags/flags",
+      "bind": "flags",
+      "version": "\"f4ed9abd\""
+    }
+  ]
+}
+```
+
+[`/health/deep`](/running-sentrie/serving-policies#deep-health-check) shows the same for each declaration, and answers `503` while one has no usable value.
+
+The reason a load failed is in Sentrie's log. The decision's error says only that it failed, because the caller of the API sees it.
+
+## Errors
+
+```text
+Error: runfile sentrie.run.toml: [port.config_api]: url: must start with https://; http:// is allowed only for localhost
+Error: runfile sentrie.run.toml: [bind.flags]: port: there is no [port.config]
+Error: [bind.flags]: data: the pack does not declare "com/example/flags/flag"
+Error: [port.config_api]: auth: environment variable CONFIG_TOKEN is not set
+Error: loading [bind.flags]: the source answered 401
+Error: loading [bind.flags]: the source did not answer in full within the timeout of 2s
+```
+
+## See Also
+
+- [Pack Data](/reference/pack-data) - Declaring data and reading it
+- [Runfile](/reference/runfile) - Naming the runfile, and its other tables
