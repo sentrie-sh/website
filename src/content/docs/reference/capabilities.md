@@ -65,7 +65,7 @@ The same grant is enforced again while evaluating, so a module loaded in a way t
 Pack code reads a variable only when the pack lists it under `[permissions]` **and** the runfile lists it under `[capabilities]`. A variable that the pack asks for and the runfile leaves out is `undefined` in TypeScript. That is a warning, not an error:
 
 ```text
-warning: the pack asks for environment variable "TENANT", which the runfile does not grant; it reads as undefined
+warning: the pack asks for environment variable "TENANT", which is not granted; it reads as undefined
 ```
 
 ## Nondeterministic sources

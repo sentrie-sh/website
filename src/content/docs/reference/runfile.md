@@ -35,7 +35,7 @@ export SENTRIE_RUN=./deploy/sentrie.run.toml
 sentrie serve --pack-location ./policy-pack
 ```
 
-- `--run` wins over `SENTRIE_RUN`.
+- `--run` wins over `SENTRIE_RUN`. An empty or repeated `--run` is an error, so an unset variable in a script cannot drop the runfile unnoticed.
 - There is one runfile. Sentrie does not merge several.
 - Sentrie never looks for a runfile by itself, not even in the pack directory. A pack that ships one does not grant itself anything.
 
