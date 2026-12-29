@@ -75,7 +75,7 @@ export derive IDENT
 - **[Rules](/reference/rules):** Rule syntax, when/default/body, outcome type, truthiness, cross-references.
 - **[Composing Rules](/reference/composing-rules):** Building a decision from named check rules, with ordered findings and an explicit override.
 - **[Facts](/reference/facts):** Required/optional facts, type, alias, default, binding at evaluation, import binding.
-- **[Pack data](/reference/pack-data):** Static reference data from the pack's `[data]` table, `data` declarations, typing and errors.
+- **[Pack data](/reference/pack-data):** Reference data shared by requests: `data` declarations, defaults, exports, readiness and errors.
 - **[Intermediate values (let)](/reference/let):** let syntax, scoping, immutability, type validation.
 - **[Derives](/reference/derives):** Named pure functions (`derive`), calling rules, and export.
 - **[Identifiers](/reference/identifiers):** What counts as a valid identifier (characters, reserved keywords).
@@ -115,7 +115,6 @@ A policy can contain (in grouped order; comments anywhere):
 
 - **Metadata** (optional): `title`, `description`, `version`, `tag "key" = "value"`
 - **Facts**: `fact IDENT ('?'?) : primitive/shape ('as' IDENT)? ('default' expr)?`
-- **Pack data**: `data IDENT (':' primitive/shape)? ('as' IDENT)?`
 - **Use statements**: `use { function1, function2 } from source as alias`
 - **Rules**: `rule IDENT (: type)? = ...`
 - **Shapes**: `shape IDENT { ... }` (policy-local; body section)
