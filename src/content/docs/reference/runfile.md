@@ -6,7 +6,7 @@ description: "The sentrie.run.toml runfile: how a deployment runs a policy pack,
 A runfile, `sentrie.run.toml`, describes how a deployment runs a policy pack. The two files answer different questions:
 
 - The [packfile](/structure-of-a-policy-pack/packfile), `sentrie.pack.toml`, says what the pack contains and what it **asks for**. The pack's author writes it.
-- The runfile says what the pack **may use**. Whoever runs Sentrie writes it.
+- The runfile says what the pack **may use** and where its data comes from. Whoever runs Sentrie writes it.
 
 ```toml
 [capabilities]
@@ -16,7 +16,10 @@ local_modules = false
 env = ["TENANT"]
 ```
 
-`[capabilities]` is the only table in this release. [Capabilities](/reference/capabilities) describes its keys and how they are enforced.
+| Table | What it sets |
+| :---- | :----------- |
+| `[capabilities]` | What the pack may use. See [Capabilities](/reference/capabilities). |
+| `[port.<name>]`, `[bind.<name>]` | Where data from outside the pack comes from. See [External Data](/reference/external-data). |
 
 :::caution[Breaking change]
 Sentrie used to let a pack use everything unless you passed a JSON file with `--capabilities`. That flag and the JSON file are gone, and a pack may now use only what a runfile grants. See [Moving from a capabilities file](/reference/capabilities#moving-from-a-capabilities-file).
@@ -67,7 +70,7 @@ Do not use it in production. It prints a warning, and the root of every decision
 The command refuses to start on an unknown table or key, a key given twice, an empty name, or a module without the `@sentrie/` prefix. Names are case-sensitive:
 
 ```text
-Error: runfile sentrie.run.toml: unknown table "Capabilities"; allowed: capabilities
+Error: runfile sentrie.run.toml: unknown table "Capabilities"; allowed: bind, capabilities, port
 Error: runfile sentrie.run.toml: [capabilities]: unknown key "Builtins"; allowed: builtins, deterministic_js, env, local_modules, modules
 Error: runfile sentrie.run.toml: [capabilities]: modules: "hash" must be a full specifier such as "@sentrie/hash"
 ```
@@ -75,4 +78,5 @@ Error: runfile sentrie.run.toml: [capabilities]: modules: "hash" must be a full 
 ## See Also
 
 - [Capabilities](/reference/capabilities) - The keys of `[capabilities]` and what is checked
+- [External Data](/reference/external-data) - Ports and binds
 - [Security and Permissions](/reference/security-and-permissions) - What a pack asks for in `[permissions]`

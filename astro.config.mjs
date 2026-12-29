@@ -256,6 +256,10 @@ export default defineConfig({
               slug: "reference/runfile",
             },
             {
+              label: "External Data",
+              slug: "reference/external-data",
+            },
+            {
               label: "Capabilities",
               slug: "reference/capabilities",
             },

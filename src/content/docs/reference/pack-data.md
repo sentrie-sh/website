@@ -147,7 +147,7 @@ Policies cannot change data, and a TypeScript module that receives it gets a cop
 
 ## Data That Is Not Ready
 
-A declaration without a `default` has no value.
+A declaration without a `default` has no value until a [bind in the runfile](/reference/external-data) delivers one. Without either:
 
 | Command | What happens |
 | :------ | :----------- |
@@ -155,7 +155,7 @@ A declaration without a `default` has no value.
 | `exec`, `bench` | Refuse to start, and name the declaration. |
 | `serve` | Starts and prints a warning. [`/health/deep`](/running-sentrie/serving-policies#deep-health-check) answers `503` and names the declaration. |
 
-On a running server, a rule that reads data which is not ready fails. Its decision is `unknown`, and its error has status 503. Rules that do not read that data still answer.
+On a running server, a rule that reads data which is not ready waits if that data is being loaded. If the load fails, or none is running, the rule fails. Its decision is `unknown`, and its error has status 503. Rules that do not read that data still answer.
 
 The rule fails, instead of reading `unknown` as a value, so that missing data cannot allow a request. Otherwise `user not in data blocklist` would be `true` for everyone until the list arrived.
 
@@ -190,7 +190,7 @@ Error: default "/etc/hosts" of data 'roles' at access.sentrie:3:20-32: path must
 A declaration without a value, in `exec` or `bench`:
 
 ```text
-Error: data 'com/example/access/flags' at access.sentrie:3:1-11 has no value: it declares no default
+Error: data 'com/example/access/flags' at access.sentrie:3:1-11 has no value: it declares no default, and no bind in a runfile feeds it
 ```
 
 ## Moving From the `[data]` Table
