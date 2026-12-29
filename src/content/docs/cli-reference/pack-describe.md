@@ -111,7 +111,7 @@ com/example/documents
 
 ### Describing one item
 
-Pass an FQN to see a single item and its source:
+Pass an FQN to see a single item, what it is connected to, and its source:
 
 ```bash
 sentrie pack describe com/example/documents/access/can_read
@@ -123,13 +123,41 @@ pack         document-access 1.2.0
 location     documents.sentrie:19:3
 type         boolean
 attachments  role
+reads        fact user: User (required)
+             data roles: dict[list[string]]
+             rule known
 
 rule can_read: boolean = default false when known {
   yield "read" in roles[user.role]
 }
 ```
 
-When the FQN names nothing, the error shows how far it resolved and what is there:
+`reads` lists the facts, data and rules of the policy that the rule reads, directly or through the policy's `let`s. It stops at rules: `known` is listed, but not what `known` reads.
+
+### Finding what uses an item
+
+Before you change or remove an item, look at `used by`. It lists every place in the pack that references the item:
+
+```bash
+sentrie pack describe com/example/documents/access/known
+```
+
+```text
+rule com/example/documents/access/known
+pack         document-access 1.2.0
+location     documents.sentrie:18:3
+reads        fact user: User (required)
+             data roles: dict[list[string]]
+used by      rule com/example/documents/access/can_read (documents.sentrie:19:47)
+
+rule known = roles[user.role] is defined
+```
+
+For a policy or namespace, `used by` lists the references from outside it to something it holds. The row is left out when nothing in the pack references the item.
+
+### When an FQN names nothing
+
+The error shows how far it resolved and what is there:
 
 ```bash
 sentrie pack describe com/example/documents/acess
@@ -203,6 +231,8 @@ With an FQN, the document holds that item instead of the whole pack:
 | `item` | The same entry the whole-pack document holds for the item. |
 | `children` | For a namespace, the namespaces directly below it. `null` for any other kind. |
 | `attachments` | For a rule, the names its export attaches, in source order. `null` for any other kind. |
+| `reads` | For a rule, the `facts`, `data` and `rules` of its policy that it reads, each as the policy's own entry. `null` for any other kind. |
+| `referenced_by` | Every place in the pack that references the item: the `kind` and `fqn` of the item it is written in, and its `location`. Empty when there is none. |
 
 The item's source is in the text format only.
 
@@ -221,6 +251,8 @@ The item's source is in the text format only.
 - **Constraint:** A permission with `enforced: false` gates nothing in this release. Do not present it as a guarantee. See [`[permissions]`](/structure-of-a-policy-pack/packfile#permissions-optional).
 - **Constraint:** A pack whose `[engine]` constraint excludes the running binary is an error. Pass `--skip-engine-check` to describe it anyway.
 - **Constraint:** Put `--skip-engine-check` after the FQN. Before it, the FQN is read as the flag's value, and the command exits with an error that says so.
+- **Constraint:** `used by` and `referenced_by` cover this pack only. An exported item with no references may still be used from outside it: exporting is not counted as a reference.
+- **Edge case:** A reference written in a fact, `let` or data declaration is listed under its policy, because those have no FQN of their own.
 - **Edge case:** The text format escapes control characters, so a pack you do not trust cannot send escape sequences to your terminal or fake a line of the report. In JSON, decode the strings and escape them yourself before printing them.
 - **Edge case:** The text format is for reading and its layout may change. Use `--format json` in scripts. `metadata` and the summary counts appear only in JSON.
 - **Edge case:** `sentrie pack` without a subcommand is an error.
