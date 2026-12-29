@@ -96,11 +96,15 @@ Rules that do not read that data answer right away. While a value is still fresh
 
 After a failed load, Sentrie tries again after 1 second, then 2, 4 and so on, but never waits longer than `refresh` or five minutes.
 
-:::caution[A default answers until a load succeeds]
-If a declaration has both a `default` and a bind, `serve` answers from the default until a load has succeeded, however long the source is down. Leave the default out if the pack must not decide without the real data.
+:::caution[The default is the fallback]
+If a declaration has both a `default` and a bind, `serve` answers from the default until a load has succeeded, however long the source is down. It does not replace a loaded value that is older than its `max_age`.
+
+Leave the default out if the pack must not decide without the real data. An empty default for a deny list, for example, lets everyone through while the source is down.
+
+`/health/deep` stays healthy on a default. The only sign there is `"bind": "default"`.
 :::
 
-`exec` and `bench` load every bind once and wait for all of them before they evaluate. If one fails, the command fails. `bench` does not load again, so a run that lasts longer than a `max_age` fails.
+`exec` and `bench` load every bind once and wait for all of them before they evaluate. Data that does not load has its `default`, and the command prints a warning. If it has none, the command fails. `bench` does not load again, so a run that lasts longer than a `max_age` fails.
 
 `validate` checks ports and binds against the pack. It loads nothing, and the token does not have to be set.
 
