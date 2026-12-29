@@ -72,6 +72,8 @@ sentrie validate --pack-location ./policy-pack
 
 `validate` always checks the whole pack and takes no target and no facts. Earlier releases accepted a `namespace/policy` target and a `--facts` flag and ignored both; they are now errors, so remove them from existing CI jobs.
 
+Without a [runfile](/reference/runfile), `validate` checks only the pack. To also check that the pack stays within what your deployment grants, pass the deployment's runfile with `--run`. The `sentrie exec` commands above need a runfile, or `--dev-capabilities`, when the pack uses builtins or modules.
+
 Among other things it fails the build on a rule that refers to itself (`rule r = r`) and on an identifier that names nothing in scope, such as a typo in a fact name. It does not check facts. To exercise a policy against representative facts, run `sentrie exec` with `--fact-file`, as above.
 
 Recommended pattern:

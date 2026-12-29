@@ -121,7 +121,7 @@ env = ["AWS_REGION", "AWS_PROFILE"]
 
 - `fs_read` - Array of file system paths the pack declares it reads. Not enforced yet: it does not restrict file access.
 - `net` - Array of URIs the pack declares it contacts. Each entry must be a URI. Not enforced yet: it does not restrict network access.
-- `env` - Array of environment variable names that can be accessed (must match pattern `^[A-Z_][A-Z0-9_]*$`). Enforced.
+- `env` - Array of environment variable names that can be accessed (must match pattern `^[A-Z_][A-Z0-9_]*$`). Enforced. The operator's [runfile](/reference/runfile) must grant them too.
 
 :::caution
 Permissions are not enforced yet for `fs_read` and `net`. When either is non-empty, `validate`, `exec`, `serve` and `bench` print `warning: pack permission "fs_read" is declared but not enforced yet; it gates nothing in this release` (or the same for `"net"`) to stderr and still succeed. See [Security and Permissions](/reference/security-and-permissions/#warnings).
