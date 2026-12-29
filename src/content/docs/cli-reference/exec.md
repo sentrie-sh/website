@@ -8,10 +8,10 @@ When you want to run a policy from the command line (to test a rule, debug a dec
 Here is the basic syntax:
 
 ```bash
-sentrie exec <TARGET> [ --pack-location <PATH> ] [ --facts <JSON> ] [ --fact-file <PATH> ] [ --output (table|json) ] [ --capabilities <PATH> ] [ --skip-engine-check ]
+sentrie exec <TARGET> [ --pack-location <PATH> ] [ --facts <JSON> ] [ --fact-file <PATH> ] [ --output (table|json) ] [ --run <PATH> ] [ --dev-capabilities ] [ --skip-engine-check ]
 ```
 
-**TARGET** is required: `namespace/policy` or `namespace/policy/rule`. The rest are optional: pack directory, inline facts, fact file, output format, and capabilities file.
+**TARGET** is required: `namespace/policy` or `namespace/policy/rule`. The rest are optional: pack directory, inline facts, fact file, output format, and runfile.
 
 ## Configuration & Arguments
 
@@ -24,7 +24,8 @@ You can customize the run using the following options:
 | `--facts` | JSON string | No | Inline facts. Keys are the facts' declared names, not their `as` aliases. Merged over `--fact-file`; `--facts` wins. |
 | `--fact-file` | path | No | Path to JSON file; top-level object gives facts. Loaded first; `--facts` is merged over it. |
 | `--output` | enum | No | `table` or `json`. Default: `table`. |
-| `--capabilities` | path | No | [Capabilities file](/reference/capabilities) limiting the builtins and modules the pack may use. Default: allow everything. |
+| `--run` | path | No | [Runfile](/reference/runfile) saying what the pack may use. Default: `SENTRIE_RUN`; without either, nothing is granted. |
+| `--dev-capabilities` | bool | No | Let the pack use everything it asks for. For development only. Default: `false`. See [While developing](/reference/runfile#while-developing). |
 | `--skip-engine-check` | bool | No | Do not check the pack's `[engine]` version constraint against this binary. Default: `false`. See [`[engine]`](/structure-of-a-policy-pack/packfile#engine-optional). |
 
 **Returns:** Exit 0 on success; non-zero on error. Output goes to stdout: table (human-readable) or JSON array of decision objects (namespace, policyName, ruleName, decision.state, decision.value, attachments). The `Error:` line goes to stderr. When a rule of a policy fails, `exec` still prints every rule (a failed rule has an `error` object in JSON and a line under `Errors:` in the table) and then exits 1 with `Error: <n> of <m> rules failed`.
@@ -89,19 +90,27 @@ sentrie exec docs/ids/accounts/echo \
   --facts '{"id": 9007199254740993, "other": 9007199254740992}'
 ```
 
-### Running under a capabilities file
+### Saying what the pack may use
 
-You run packs you did not write and want to limit what they may call. Pass a [capabilities file](/reference/capabilities) that grants only the builtins and modules you allow:
+A pack may call only the builtins, and load only the modules, that a [runfile](/reference/runfile) grants. Name the runfile with `--run`:
 
 ```bash
-sentrie exec com/example/auth/access/allow --capabilities ./capabilities.json \
+sentrie exec com/example/auth/access/allow --run ./sentrie.run.toml \
   --facts '{"user":{"role":"admin"}}'
 ```
 
-If the pack uses anything the file does not grant, nothing is evaluated and `exec` exits 1 with an error naming the source location:
+If the pack uses anything the runfile does not grant, nothing is evaluated and `exec` exits 1 with an error naming the source location:
 
 ```text
-Error: policy.sentrie:16:11-16: builtin "count": not granted by the capabilities file
+Error: policy.sentrie:8:16-21: builtin "count": not granted by the runfile
+grant it under [capabilities] in a runfile given with --run or SENTRIE_RUN; while developing, exec, serve and bench also take --dev-capabilities
+```
+
+While you are still writing the pack, `--dev-capabilities` lets it use everything it asks for:
+
+```bash
+sentrie exec com/example/auth/access/allow --dev-capabilities \
+  --facts '{"user":{"role":"admin"}}'
 ```
 
 ---

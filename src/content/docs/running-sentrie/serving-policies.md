@@ -92,6 +92,7 @@ A readiness probe. It checks the components the server depends on and reports a 
 | `executor`   | Whether the executor was initialized                                                                                         |
 | `js_runtime` | Whether the JavaScript registry was initialized and which built-in `@sentrie/*` modules are registered                       |
 | `pack`       | The pack `name` and `version`, and whether the pack directory can still be read                                              |
+| `data`       | Whether each [data declaration](/reference/pack-data/#data-that-is-not-ready) has a value, by full name, with its version     |
 
 The top-level `status` is `healthy` when every component is healthy and `unhealthy` otherwise. The HTTP status code follows it: `200 OK` when healthy, `503 Service Unavailable` when any component is unhealthy. Each unhealthy component also adds an entry to `errors`, which is an empty array when everything is healthy.
 
@@ -134,6 +135,13 @@ The top-level `status` is `healthy` when every component is healthy and `unhealt
       "name": "example-pack",
       "version": "1.2.3",
       "accessible": true
+    },
+    "data": {
+      "com/example/access/roles": {
+        "status": "healthy",
+        "bind": "default",
+        "version": "sha256:16475ff7a7b2f9191366b38543be08089fbe0a878ee403551043bc964a0cb6a1"
+      }
     }
   },
   "errors": []
@@ -142,7 +150,7 @@ The top-level `status` is `healthy` when every component is healthy and `unhealt
 
 **Unhealthy response (503):**
 
-This is the response when the pack directory is removed while the server is running. The `index`, `executor` and `js_runtime` components are the same as above and are left out here.
+This is the response when the pack directory is removed while the server is running. The `index`, `executor`, `js_runtime` and `data` components are the same as above and are left out here.
 
 ```json
 {

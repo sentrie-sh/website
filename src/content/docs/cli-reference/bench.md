@@ -26,7 +26,8 @@ sentrie bench <FQN> [OPTIONS]
 | `--benchtime` | string | No | Duration (`1s`) or exact count (`200x`). Default: `1s`. |
 | `--count` | int | No | Repeat the measurement this many times. Default: `1`. |
 | `--eval-timeout` | duration | No | Deadline for one decision; `0` disables it. Default: `10s`. |
-| `--capabilities` | path | No | [Capabilities file](/reference/capabilities) limiting the builtins and modules the pack may use. Default: allow everything. |
+| `--run` | path | No | [Runfile](/reference/runfile) saying what the pack may use. Default: `SENTRIE_RUN`; without either, nothing is granted. |
+| `--dev-capabilities` | bool | No | Let the pack use everything it asks for. For development only. Default: `false`. See [While developing](/reference/runfile#while-developing). |
 | `--skip-engine-check` | bool | No | Do not check the pack's `[engine]` version constraint against this binary. Default: `false`. See [`[engine]`](/structure-of-a-policy-pack/packfile#engine-optional). |
 
 **Returns:** Benchmark results on stdout (see [Output](#output)); exit 0 on success, 1 on error.
@@ -113,17 +114,23 @@ sentrie bench user_management/user_access --eval-timeout 500ms
 
 **Default:** `10s`
 
-### `--capabilities`
+### `--run`
 
-Path to a [capabilities file](/reference/capabilities): a JSON file, written by whoever runs Sentrie, that lists the builtins and `@sentrie/*` modules the pack may use and whether it may load its own TypeScript files. A pack that uses anything the file does not grant fails to load, and nothing is measured. When the option is omitted, everything is allowed.
+Path to a [runfile](/reference/runfile), which lists the builtins, modules and environment variables the pack may use. A pack that uses anything the runfile does not grant fails to load, and nothing is measured.
 
 `exec`, `serve` and `validate` take the same option, so you can measure a pack under the same grant it runs with.
 
 ```bash
-sentrie bench user_management/user_access --capabilities ./capabilities.json
+sentrie bench user_management/user_access --run ./sentrie.run.toml
 ```
 
-**Default:** (empty - allow everything)
+**Default:** the file named by `SENTRIE_RUN`. Without either, nothing is granted.
+
+### `--dev-capabilities`
+
+Lets the pack use everything it asks for, for development. Put it after the target. See [While developing](/reference/runfile#while-developing).
+
+**Default:** `false`
 
 ### `--skip-engine-check`
 
@@ -238,7 +245,7 @@ These cases exit non-zero:
 - **Missing or invalid FQN**: no argument, or a namespace, policy or rule that does not exist or is not exported
 - **Failing evaluation**: the target cannot be evaluated with the facts given, for example because a required fact is missing or does not match its shape. The target is evaluated once before timing starts, so this is reported before any result line is printed.
 - **Invalid flags**: an unparseable `--benchtime`, a `--count` below `1`, an invalid `--eval-timeout`, or invalid JSON in `--facts`
-- **File errors**: `--fact-file` or `--capabilities` cannot be read or parsed, or the pack cannot be loaded, including a pack whose `[engine]` constraint this binary does not satisfy (pass `--skip-engine-check` to load it anyway)
+- **File errors**: `--fact-file` or the runfile cannot be read or parsed, or the pack cannot be loaded, including a pack whose `[engine]` constraint this binary does not satisfy (pass `--skip-engine-check` to load it anyway)
 
 For example, a rule that needs a fact you did not provide:
 
