@@ -8,7 +8,7 @@ When you want to catch policy and pack errors before running or deploying (e.g. 
 Here is the basic syntax:
 
 ```bash
-sentrie validate [ --pack-location <PATH> ] [ --capabilities <FILE> ] [ --skip-engine-check ]
+sentrie validate [ --pack-location <PATH> ] [ --run <FILE> ] [ --skip-engine-check ]
 ```
 
 `validate` checks the whole pack. It takes no target and no facts.
@@ -24,7 +24,7 @@ You can point validation at a specific pack using the following options:
 | Argument | Type | Required | What it does |
 | :------- | :--- | :------- | :----------- |
 | `--pack-location` | path | No | Directory containing the policy pack. Default: `./`. |
-| `--capabilities` | path | No | Capabilities file limiting the builtins and modules the pack may use. Default: allow everything. |
+| `--run` | path | No | [Runfile](/reference/runfile) to check the pack against. Default: `SENTRIE_RUN`; without either, only the pack itself is checked. |
 | `--skip-engine-check` | bool | No | Do not check the pack's `[engine]` version constraint against this binary. Default: `false`. See [`[engine]`](/structure-of-a-policy-pack/packfile#engine-optional). |
 
 **Returns:** Exit 0 if validation succeeds; non-zero with an error message on stderr if pack loading, parsing, or any static check fails. No decision output; validation only.
@@ -102,6 +102,7 @@ Fixing the typo to `user.status` makes the same pack pass.
 
 Before you rely on this in CI, keep a few boundaries in mind:
 
+- **Constraint:** Without a runfile, validation does not say whether the pack will load in production, because `exec` and `serve` also need a grant. Pass the deployment's runfile with `--run` to check that too: every builtin, module and local file that the pack uses and the runfile does not grant is an error. See [Capabilities](/reference/capabilities).
 - **Constraint:** Validation checks pack file structure, policy parsing and syntax, namespace/policy/rule references, type annotations and shape constraints, and executor creation (including TypeScript module loading). It does not execute rules and does not take facts. Errors are printed to stderr; no table or JSON decision output.
 - **Edge case:** Only words that start with two dashes are flags. `sentrie validate -x` fails with `validate: unknown flag "-x": flags take two dashes, as in --pack-location`.
 - **Edge case:** An unreadable pack, a parse error, or a failed static check gives a non-zero exit, and validation stops at the first failing check. A stray positional argument, such as a leftover `namespace/policy` target, is an error rather than being ignored. Unlike `exec`, validate does not run policies or produce decision output; use [sentrie exec](/cli-reference/exec) for execution.

@@ -16,10 +16,11 @@ export const sentrieGrammar = {
       match: String.raw`\b(namespace|policy|rule|fact|let|export|import|use|from|as|default|when|yield|shape|attach|decision|of|with|derive|transform|title|description|version|tag)\b`
     },
 
-    // Keywords - contextual: `data` declares pack data only at the start of a statement
+    // Keywords - contextual: `data` is one only when a name follows it, and
+    // `max_age` only when a string does
     {
-      match: String.raw`^\s*(data)\b`,
-      captures: { 1: { name: 'keyword.control.sentrie' } }
+      name: 'keyword.control.sentrie',
+      match: String.raw`(?<![.\w])data(?=[ \t]+(?!(?:as|and|or|xor|not|is|in|contains|matches|default|when|with|of|from)\b)[A-Za-z_])|\bmax_age(?=\s+")`
     },
 
     // Keywords - State checking
