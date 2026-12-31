@@ -3,7 +3,7 @@ title: "Sentrie CLI"
 description: "Command-line reference: sub-commands, global options, and exit codes."
 ---
 
-The Sentrie CLI runs policy evaluations, initializes packs, serves the HTTP API, and validates policy packs. All commands support the global options below.
+The Sentrie CLI runs policy evaluations, initializes packs, serves the HTTP API, and validates policy packs.
 
 ## Sub-Commands
 
@@ -17,14 +17,14 @@ The Sentrie CLI runs policy evaluations, initializes packs, serves the HTTP API,
 
 ## Global Options
 
-All commands support these options:
+Every command has `--help`. `--version` belongs to `sentrie` itself:
 
 | Option | Description | Default |
 | :--- | :--- | :--- |
-| `--help`, `-h` | Show help for the command. | None |
-| `--version`, `-v` | Show Sentrie version. | None |
-| `--debug` | Enable debug logging. | `false` |
-| `--log-level` | Log level: DEBUG, INFO, WARN, ERROR. | `INFO` |
+| `--help` | Show help for the command. | None |
+| `--version` | Show the Sentrie version: `sentrie --version`. | None |
+
+The log level is set with [environment variables](#environment-variables), not with an option.
 
 ## Exit Codes
 
@@ -103,6 +103,10 @@ sentrie serve [OPTIONS]
 | `--http-port`     | int      | `7529`      | Port to listen on                 |
 | `--pack-location` | string   | `./`        | Directory containing policy files |
 | `--http-listen`   | []string | `["local"]` | Address(es) to listen on          |
+| `--http-max-body-bytes` | int | `1048576` | Largest request body to accept, in bytes; `0` disables the limit |
+| `--eval-timeout` | string | `10s` | Deadline for evaluating one decision; `0` disables it, unless `--eval-max-timeout` is set |
+| `--eval-max-timeout` | string | same as `--eval-timeout` | Longest deadline a request may ask for with the `Sentrie-Timeout` header |
+| `--capabilities` | string | - | Capabilities file limiting builtins and modules |
 | `--skip-engine-check` | bool | `false` | Do not check the pack's `[engine]` version constraint against this binary |
 
 #### Examples
@@ -117,22 +121,23 @@ sentrie serve --http-port 8080
 # Start server with custom pack location
 sentrie serve --pack-location /path/to/policies
 
-# Start server on specific addresses
-sentrie serve --http-listen 0.0.0.0 --http-listen 127.0.0.1
+# Start server on specific addresses of this machine
+sentrie serve --http-listen 127.0.0.1 --http-listen 192.168.1.100
 
 # Start server with debug logging
-sentrie serve --debug --log-level DEBUG
+SENTRIE_LOG_LEVEL=DEBUG sentrie serve
 ```
 
 #### Environment Variables
 
-The `serve` command respects these environment variables:
+All commands respect these environment variables:
 
-| Variable            | Description          | Default |
-| ------------------- | -------------------- | ------- |
-| `SENTRIE_DEBUG`     | Enable debug logging | `false` |
-| `SENTRIE_LOG_LEVEL` | Log level            | `INFO`  |
-| `SENTRIE_PORT`      | Default port         | `7529`  |
+| Variable            | Description                                                        | Default |
+| ------------------- | ------------------------------------------------------------------ | ------- |
+| `SENTRIE_LOG_LEVEL` | Log level: `DEBUG`, `INFO`, `WARN` or `ERROR`                      | `INFO`  |
+| `SENTRIE_DEBUG`     | Enables debug logging when it is set, whatever its value           | not set |
+
+Log lines are written to stdout. Do not turn on debug logging when another program reads the output of `exec` or `bench`.
 
 #### Server Behavior
 
@@ -142,14 +147,13 @@ When you start the server, it will:
 2. Parse and validate all `.sentrie` files
 3. Create an index of policies and rules
 4. Start the HTTP server on the specified port
-5. Log startup information and any errors
 
 #### Pack Loading
 
 The server looks for policy files in the specified directory:
 
 - **Policy files**: `*.sentrie` - Sentrie policy files
-- **Pack file**: `sentrie.pack.toml` - Pack metadata (optional)
+- **Pack file**: `sentrie.pack.toml` - Pack metadata (required, here or in a directory above)
 - **JavaScript modules**: `*.js` - JavaScript modules for `use` statements
 
 #### Error Handling
@@ -159,7 +163,7 @@ If the server encounters errors during startup:
 - **Policy parsing errors**: Server will not start, errors are logged
 - **Pack loading errors**: Server will not start, errors are logged
 - **Port binding errors**: Server will not start, error is logged
-- **Runtime errors**: Server continues running, errors are logged
+- **Errors of a request**: Server continues running, the error is in the response
 
 #### Graceful Shutdown
 
@@ -176,7 +180,7 @@ Validate a policy pack's structure, syntax, and type correctness.
 #### Syntax
 
 ```bash
-sentrie validate <FQN> [OPTIONS]
+sentrie validate [OPTIONS]
 ```
 
 #### Options
@@ -184,20 +188,17 @@ sentrie validate <FQN> [OPTIONS]
 | Option            | Type   | Default | Description                       |
 | ----------------- | ------ | ------- | --------------------------------- |
 | `--pack-location` | string | `./`    | Directory containing policy files |
-| `--facts`         | string | `{}`    | Facts for type checking           |
+| `--capabilities`  | string | -       | Capabilities file limiting builtins and modules |
 | `--skip-engine-check` | bool | `false` | Do not check the pack's `[engine]` version constraint against this binary |
 
 #### Examples
 
 ```bash
-# Validate a policy pack
-sentrie validate user_management/user_access
-
-# Validate with facts for type checking
-sentrie validate user_management/user_access --facts '{"user":{"role":"admin"}}'
+# Validate the pack in the current directory
+sentrie validate
 
 # Validate from a specific location
-sentrie validate com/example/auth/access_control --pack-location ./policies
+sentrie validate --pack-location ./policies
 ```
 
 See the [validate command documentation](/cli-reference/validate) for details.
@@ -262,7 +263,7 @@ The response is a JSON object containing an array of decisions:
       "namespace": "com/example/auth",
       "rule": "isAdmin",
       "decision": {
-        "state": "TRUE",
+        "state": "true",
         "value": true
       },
       "attachments": {
@@ -274,7 +275,7 @@ The response is a JSON object containing an array of decisions:
 }
 ```
 
-Success is HTTP **200** with `decisions` only. Evaluation and request failures use RFC 9457 Problem Details (see below), not a 200 body with an `error` string.
+Success is HTTP **200** with `decisions` only. A request for a whole policy in which at least one rule failed is **207 Multi-Status**: it has the same body, and each failed rule carries an `error` object. See [When a Rule Fails](/running-sentrie/serving-policies#when-a-rule-fails). Other failures use RFC 9457 Problem Details (see below), not a 200 body with an `error` string.
 
 ##### Query Parameters
 
@@ -296,7 +297,11 @@ Errors are returned using RFC 9457 Problem Details format with `Content-Type: ap
 }
 ```
 
+**413 Request Entity Too Large** - the body is larger than `--http-max-body-bytes` (1 MiB by default). See [Request Body Too Large](/cli-reference/serve#request-body-too-large).
+
 **500 Internal Server Error** - evaluation failed for an internal reason. Same Problem Details shape with `"status": 500`.
+
+**503 Service Unavailable** - the evaluation took longer than its deadline (on a single-rule request). Same Problem Details shape with `"status": 503`.
 
 **404 Not Found**
 
@@ -305,7 +310,7 @@ Errors are returned using RFC 9457 Problem Details format with `Content-Type: ap
   "type": "https://sentrie.sh/problems/404",
   "title": "Invalid Path",
   "status": 404,
-  "detail": "Policy 'com/example/auth/user' not found",
+  "detail": "policy: com/example/auth/user: not found",
   "instance": "request-id-12345"
 }
 ```
@@ -369,18 +374,21 @@ curl -X POST "http://localhost:7529/decision/com/example/billing/pricing/calcula
 Create a `sentrie.pack.toml` file in your pack directory:
 
 ```toml
-schema_version = "0.1.0"
+[schema]
+version = 1
+
+[pack]
 name = "my-policy-pack"
 version = "1.0.0"
 description = "My policy pack"
 license = "MIT"
 repository = "https://github.com/myorg/my-policy-pack"
 
-[engines]
-sentrie = "0.1.0"
-
-[authors]
+[pack.authors]
 "John Doe" = "john@example.com"
+
+[engine]
+sentrie = ">=0.0.5"
 
 [permissions]
 fs_read = ["/etc/passwd"]
@@ -390,31 +398,15 @@ net = ["http://example.com"]
 "custom" = "value"
 ```
 
+Only `[schema]` and `[pack]` are required. See [`sentrie.pack.toml`](/structure-of-a-policy-pack/packfile) for every setting.
+
 ### Environment Configuration
 
-Set environment variables for configuration:
+Set the log level with an environment variable. The port and everything else are options of `serve`:
 
 ```bash
-export SENTRIE_DEBUG=true
-export SENTRIE_LOG_LEVEL=DEBUG
-export SENTRIE_PORT=8080
-sentrie serve
-```
-
-### Logging Configuration
-
-Configure logging levels and output:
-
-```bash
-# Debug logging
-sentrie serve --debug
-
-# Custom log level
-sentrie serve --log-level WARN
-
-# Environment variable
-export SENTRIE_LOG_LEVEL=ERROR
-sentrie serve
+export SENTRIE_LOG_LEVEL=WARN
+sentrie serve --http-port 8080
 ```
 
 ## Troubleshooting
@@ -432,7 +424,7 @@ sentrie serve --http-port 8080
 #### Policy Not Found
 
 ```bash
-# Error: Policy 'com/example/auth/user' not found
+# Error: policy: com/example/auth/user: not found
 # Solution: Check namespace and policy names
 # Make sure the policy file exists and is valid
 ```
@@ -442,7 +434,7 @@ sentrie serve --http-port 8080
 ```bash
 # Error: Policy parsing failed
 # Solution: Check the policy file syntax
-# Use --debug for detailed error messages
+# The error names the file, line and column
 ```
 
 #### Pack Loading Failed
@@ -458,15 +450,16 @@ sentrie serve --http-port 8080
 Enable debug mode for detailed logging:
 
 ```bash
-sentrie serve --debug --log-level DEBUG
+SENTRIE_LOG_LEVEL=DEBUG sentrie serve
 ```
 
 This will show:
 
-- Policy loading progress
-- Detailed error messages
-- Request/response logging
-- Performance metrics
+- How each policy file is parsed
+- The addresses and endpoints of the server
+- The path of each decision request
+
+Errors of a request are in its response, not in the log. The exception is a decision that cannot be written as JSON: the log says why. A connection that breaks while the answer is sent can be logged too.
 
 ### Performance Tuning
 
@@ -507,6 +500,8 @@ cd my-policy-pack
 namespace com/example/auth
 
 policy user {
+  fact user: document
+
   rule allow = default false when user.role == "admin" {
     yield true
   }
@@ -519,13 +514,13 @@ policy user {
 
 ```toml
 # sentrie.pack.toml
-schema_version = "0.1.0"
+[schema]
+version = 1
+
+[pack]
 name = "my-policy-pack"
 version = "1.0.0"
 description = "My policy pack"
-
-[engines]
-sentrie = "0.1.0"
 ```
 
 4. **Start the server**:
@@ -603,16 +598,12 @@ policies/
 ```bash
 # production.sh
 export SENTRIE_LOG_LEVEL=WARN
-export SENTRIE_PORT=8080
-sentrie serve --pack-location ./policies
+sentrie serve --pack-location ./policies --http-port 8080
 ```
 
 ### 4. Monitor Performance
 
-```bash
-# Enable debug logging to monitor performance
-sentrie serve --debug --log-level DEBUG
-```
+Measure how long a policy or rule takes with [`sentrie bench`](/cli-reference/bench).
 
 ### 5. Handle Errors Gracefully
 

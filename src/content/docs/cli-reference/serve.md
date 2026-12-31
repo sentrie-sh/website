@@ -8,10 +8,10 @@ When you need to evaluate policies over HTTP (e.g. from a backend or API gateway
 Here is the basic syntax:
 
 ```bash
-sentrie serve [--pack-location <PATH>] [--http-port <INT>] [--http-listen <ADDR> ...] [--http-max-body-bytes <INT>] [--capabilities <PATH>]
+sentrie serve [--pack-location <PATH>] [--http-port <INT>] [--http-listen <ADDR> ...] [--http-max-body-bytes <INT>] [--eval-timeout <DURATION>] [--eval-max-timeout <DURATION>] [--capabilities <PATH>] [--skip-engine-check]
 ```
 
-All options are optional: pack directory defaults to the current directory, port to `7529`, listen address to localhost (`--http-listen local`), the request body limit to 1 MiB, and capabilities to allow everything.
+All options are optional: pack directory defaults to the current directory, port to `7529`, listen address to localhost (`--http-listen local`), the request body limit to 1 MiB, the evaluation deadline to 10 seconds, and capabilities to allow everything.
 
 ## Configuration & Arguments
 
@@ -23,6 +23,8 @@ You can customize where the pack is loaded from and how the server listens using
 | `--pack-location` | string   | `./`        | Directory containing policy files |
 | `--http-listen`   | []string | `["local"]` | Address(es) to listen on          |
 | `--http-max-body-bytes` | int | `1048576` | Largest request body to accept, in bytes; `0` means no limit |
+| `--eval-timeout` | duration | `10s` | Deadline for evaluating one decision; `0` disables it, unless `--eval-max-timeout` is set |
+| `--eval-max-timeout` | duration | same as `--eval-timeout` | Longest deadline a request may ask for |
 | `--capabilities` | path | -  | [Capabilities file](/reference/capabilities) limiting the builtins and modules the pack may use; default: allow everything |
 | `--skip-engine-check` | bool | `false`  | Do not check the pack's `[engine]` version constraint against this binary |
 
@@ -30,16 +32,10 @@ You can customize where the pack is loaded from and how the server listens using
 
 ### --http-port
 
----
-
-## Examples in Action
-
-### Starting the server with defaults
-
-You want to run the server on localhost with the current directory as the pack and default port.
+Specifies the port to listen on.
 
 ```bash
-sentrie serve
+sentrie serve --http-port 8080
 ```
 
 **Default**: `7529` (PLCY on a phone keypad)
@@ -67,15 +63,14 @@ sentrie serve --pack-location /path/to/policies
 **Requirements**:
 
 - Directory must exist
-- Directory must contain `.sentrie` policy files
-- Optional `sentrie.pack.toml` file for pack metadata
+- The directory, or one above it, must contain a `sentrie.pack.toml` file. The pack is loaded from where that file is.
 
 ### --http-listen
 
-Specifies the network addresses to listen on.
+Specifies the network addresses to listen on. They must belong to this machine.
 
 ```bash
-sentrie serve --http-listen 0.0.0.0 --http-listen 127.0.0.1
+sentrie serve --http-listen 127.0.0.1 --http-listen 192.168.1.100
 ```
 
 **Default**: `["local"]` (localhost only)
@@ -135,6 +130,16 @@ sentrie serve --http-max-body-bytes 4194304
 - `0` disables the limit. Use it only behind a proxy that enforces its own limit, because an unlimited body lets any caller make the server read as much as it is sent.
 - A negative value is rejected at startup: `invalid --http-max-body-bytes -1: must not be negative; use 0 for no limit`.
 
+### --eval-timeout and --eval-max-timeout
+
+`--eval-timeout` sets how long the evaluation of one decision may take. A request can choose its own deadline with the `Sentrie-Timeout` header, up to `--eval-max-timeout`:
+
+```bash
+sentrie serve --eval-timeout 2s --eval-max-timeout 30s
+```
+
+Durations are written as `250ms`, `2s` or `1m30s`. Without `--eval-max-timeout`, a request can only shorten its deadline. A header with a longer deadline than allowed is answered with `400 Bad Request`. The `Sentrie-Timeout-Applied` header of a response names the deadline that was used, if there was one.
+
 ### --capabilities
 
 Path to a [capabilities file](/reference/capabilities) that limits the builtins and `@sentrie/*` modules the pack may use, and whether it may load its own TypeScript files.
@@ -159,9 +164,8 @@ The `serve` command respects these environment variables:
 
 | Variable            | Description                          | Default |
 | ------------------- | ------------------------------------ | ------- |
-| `SENTRIE_DEBUG`     | Enable debug logging                 | `false` |
+| `SENTRIE_DEBUG`     | Enables debug logging when it is set, whatever its value | not set |
 | `SENTRIE_LOG_LEVEL` | Log level (DEBUG, INFO, WARN, ERROR) | `INFO`  |
-| `SENTRIE_PORT`      | Default port                         | `7529`  |
 
 ## Examples
 
@@ -187,8 +191,7 @@ sentrie serve --http-port 8080 --pack-location ./my-policies
 
 # Production setup with environment variables
 export SENTRIE_LOG_LEVEL=WARN
-export SENTRIE_PORT=8080
-sentrie serve --pack-location /etc/sentrie/policies --http-listen 0.0.0.0
+sentrie serve --pack-location /etc/sentrie/policies --http-listen 0.0.0.0 --http-port 8080
 ```
 
 ### Binding to all interfaces for production-style access
@@ -205,7 +208,7 @@ You want the server on specific IPs and more verbose logs for troubleshooting.
 
 ```bash
 # Listen on multiple addresses with debug logging
-sentrie serve --http-listen 127.0.0.1 --http-listen 192.168.1.100 --http-port 8080 --debug --log-level DEBUG
+SENTRIE_LOG_LEVEL=DEBUG sentrie serve --http-listen 127.0.0.1 --http-listen 192.168.1.100 --http-port 8080
 ```
 
 ---
@@ -221,7 +224,7 @@ The pack's `[engine]` version constraint is checked against the running binary a
 The server looks for the following files in the pack directory:
 
 - **Policy Files**: `*.sentrie` - Sentrie policy files
-- **Pack File**: `sentrie.pack.toml` - Pack metadata (optional)
+- **Pack File**: `sentrie.pack.toml` - Pack metadata (required, here or in a directory above)
 - **JavaScript Modules**: `*.js` - JavaScript modules for `use` statements
 
 ### Error Handling
@@ -231,7 +234,7 @@ If the server encounters errors during startup:
 - **Policy Parsing Errors**: Server will not start, errors are logged
 - **Pack Loading Errors**: Server will not start, errors are logged
 - **Port Binding Errors**: Server will not start, error is logged
-- **Runtime Errors**: Server continues running, errors are logged
+- **Errors of a Request**: Server continues running, the error is in the response
 
 ### Graceful Shutdown
 
@@ -260,7 +263,7 @@ Execute a specific rule with provided facts.
 ```bash
 curl -X POST "http://localhost:7529/decision/com/example/auth/user/allow" \
   -H "Content-Type: application/json" \
-  -d '{"user": {"role": "admin"}}'
+  -d '{"facts": {"user": {"role": "admin"}}}'
 ```
 
 A request for a whole policy (`/decision/{namespace}/{policy}`) answers `200` when every rule evaluated and `207 Multi-Status` when any rule failed; each failed rule carries an `error` object and the others are still returned, in no guaranteed order. See [Serving Policies](/running-sentrie/serving-policies#when-a-rule-fails).
@@ -310,7 +313,7 @@ sentrie serve --http-port 8080
 #### Policy Not Found
 
 ```bash
-# Error: Policy 'com/example/auth/user' not found
+# Error: policy: com/example/auth/user: not found
 # Solution: Check namespace and policy names
 # Make sure the policy file exists and is valid
 ```
@@ -320,7 +323,7 @@ sentrie serve --http-port 8080
 ```bash
 # Error: Policy parsing failed
 # Solution: Check the policy file syntax
-# Use --debug for detailed error messages
+# The error names the file, line and column
 ```
 
 #### Pack Loading Failed
@@ -336,15 +339,16 @@ sentrie serve --http-port 8080
 Enable debug mode for detailed logging:
 
 ```bash
-sentrie serve --debug --log-level DEBUG
+SENTRIE_LOG_LEVEL=DEBUG sentrie serve
 ```
 
 This will show:
 
-- Policy loading progress
-- Detailed error messages
-- Request/response logging
-- Performance metrics
+- How each policy file is parsed
+- The addresses and endpoints of the server
+- The path of each decision request
+
+Errors of a request are in its response, not in the log. The exception is a decision that cannot be written as JSON: the log says why. A connection that breaks while the answer is sent can be logged too.
 
 ### Log Levels
 
@@ -405,8 +409,7 @@ The server includes several caching mechanisms:
 ```bash
 # production.sh
 export SENTRIE_LOG_LEVEL=WARN
-export SENTRIE_PORT=8080
-sentrie serve --pack-location ./policies
+sentrie serve --pack-location ./policies --http-port 8080
 ```
 
 ### 2. Organize Policies
@@ -423,10 +426,7 @@ policies/
 
 ### 3. Monitor Performance
 
-```bash
-# Enable debug logging to monitor performance
-sentrie serve --debug --log-level DEBUG
-```
+Measure how long a policy or rule takes with [`sentrie bench`](/cli-reference/bench).
 
 ### 4. Handle Errors Gracefully
 
@@ -465,6 +465,8 @@ cd my-policy-pack
 namespace com/example/auth
 
 policy user {
+  fact user: document
+
   rule allow = default false when user.role == "admin" {
     yield true
   }
@@ -477,13 +479,13 @@ policy user {
 
 ```toml
 # sentrie.pack.toml
-schema_version = "0.1.0"
+[schema]
+version = 1
+
+[pack]
 name = "my-policy-pack"
 version = "1.0.0"
 description = "My policy pack"
-
-[engines]
-sentrie = "0.1.0"
 ```
 
 4. **Start the server**:
@@ -497,7 +499,7 @@ sentrie serve --pack-location . --http-port 8080
 ```bash
 curl -X POST "http://localhost:8080/decision/com/example/auth/user/allow" \
   -H "Content-Type: application/json" \
-  -d '{"user": {"role": "admin"}}'
+  -d '{"facts": {"user": {"role": "admin"}}}'
 ```
 
 ### Production Deployment
@@ -505,7 +507,6 @@ curl -X POST "http://localhost:8080/decision/com/example/auth/user/allow" \
 ```bash
 # Production setup
 export SENTRIE_LOG_LEVEL=WARN
-export SENTRIE_PORT=8080
 sentrie serve \
   --pack-location /etc/sentrie/policies \
   --http-listen 0.0.0.0 \
@@ -516,14 +517,12 @@ sentrie serve \
 
 ```bash
 # Development setup
-sentrie serve \
-  --debug \
-  --log-level DEBUG \
+SENTRIE_LOG_LEVEL=DEBUG sentrie serve \
   --pack-location ./policies \
   --http-port 3000
 ```
 
 ### Runtime behavior
 
-- **Constraint:** Startup loads the pack from `--pack-location`, parses `*.sentrie`, validates, builds the index, then listens. Policy or pack errors prevent startup. SIGINT (Ctrl+C) and SIGTERM trigger graceful shutdown; SIGKILL does not. Environment variables `SENTRIE_DEBUG`, `SENTRIE_LOG_LEVEL`, `SENTRIE_PORT` can override when not set via flags. All output goes to stdout/stderr; no file logging by default.
+- **Constraint:** Startup loads the pack from `--pack-location`, parses `*.sentrie`, validates, builds the index, then listens. Policy or pack errors prevent startup. SIGINT (Ctrl+C) and SIGTERM trigger graceful shutdown; SIGKILL does not. The log level comes from the environment variables `SENTRIE_LOG_LEVEL` and `SENTRIE_DEBUG`; there is no flag for it. All output goes to stdout/stderr; no file logging by default.
 - **Edge case:** Port already in use → startup fails; use another `--http-port`. Invalid or missing pack directory or pack load/parse failure → startup fails. Listening on `0.0.0.0` exposes the server on all interfaces; secure with firewall, reverse proxy, and/or auth. HTTPS and auth are not provided by `serve`; use a reverse proxy. Full HTTP API schema and deployment details: [Running as a Service](/deployment-operations/running-as-service).
