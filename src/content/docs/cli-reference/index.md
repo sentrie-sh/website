@@ -295,7 +295,7 @@ Errors are returned using RFC 9457 Problem Details format with `Content-Type: ap
   "type": "https://sentrie.sh/problems/400",
   "title": "Invalid JSON",
   "status": 400,
-  "detail": "The request body could not be parsed as valid JSON",
+  "detail": "invalid JSON: jsontext: unexpected EOF within \"/facts\" after offset 11",
   "instance": "request-id-12345"
 }
 ```
