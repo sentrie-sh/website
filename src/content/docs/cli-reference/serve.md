@@ -8,10 +8,10 @@ When you need to evaluate policies over HTTP (e.g. from a backend or API gateway
 Here is the basic syntax:
 
 ```bash
-sentrie serve [--pack-location <PATH>] [--http-port <INT>] [--http-listen <ADDR> ...] [--http-max-body-bytes <INT>] [--capabilities <PATH>]
+sentrie serve [--pack-location <PATH>] [--http-port <INT>] [--http-listen <ADDR> ...] [--http-max-body-bytes <INT>] [--eval-timeout <DURATION>] [--eval-max-timeout <DURATION>] [--capabilities <PATH>] [--skip-engine-check]
 ```
 
-All options are optional: pack directory defaults to the current directory, port to `7529`, listen address to localhost (`--http-listen local`), the request body limit to 1 MiB, and capabilities to allow everything.
+All options are optional: pack directory defaults to the current directory, port to `7529`, listen address to localhost (`--http-listen local`), the request body limit to 1 MiB, the evaluation deadline to 10 seconds, and capabilities to allow everything.
 
 ## Configuration & Arguments
 
@@ -23,6 +23,8 @@ You can customize where the pack is loaded from and how the server listens using
 | `--pack-location` | string   | `./`        | Directory containing policy files |
 | `--http-listen`   | []string | `["local"]` | Address(es) to listen on          |
 | `--http-max-body-bytes` | int | `1048576` | Largest request body to accept, in bytes; `0` means no limit |
+| `--eval-timeout` | duration | `10s` | Deadline for evaluating one decision; `0` disables it, unless `--eval-max-timeout` is set |
+| `--eval-max-timeout` | duration | same as `--eval-timeout` | Longest deadline a request may ask for |
 | `--capabilities` | path | -  | [Capabilities file](/reference/capabilities) limiting the builtins and modules the pack may use; default: allow everything |
 | `--skip-engine-check` | bool | `false`  | Do not check the pack's `[engine]` version constraint against this binary |
 
@@ -30,16 +32,10 @@ You can customize where the pack is loaded from and how the server listens using
 
 ### --http-port
 
----
-
-## Examples in Action
-
-### Starting the server with defaults
-
-You want to run the server on localhost with the current directory as the pack and default port.
+Specifies the port to listen on.
 
 ```bash
-sentrie serve
+sentrie serve --http-port 8080
 ```
 
 **Default**: `7529` (PLCY on a phone keypad)
@@ -68,11 +64,11 @@ sentrie serve --pack-location /path/to/policies
 
 - Directory must exist
 - Directory must contain `.sentrie` policy files
-- Optional `sentrie.pack.toml` file for pack metadata
+- Directory must contain a `sentrie.pack.toml` file
 
 ### --http-listen
 
-Specifies the network addresses to listen on.
+Specifies the network addresses to listen on. They must belong to this machine.
 
 ```bash
 sentrie serve --http-listen 127.0.0.1 --http-listen 192.168.1.100
@@ -134,6 +130,16 @@ sentrie serve --http-max-body-bytes 4194304
 - The value is a plain integer number of bytes; suffixes such as `MiB` are not accepted.
 - `0` disables the limit. Use it only behind a proxy that enforces its own limit, because an unlimited body lets any caller make the server read as much as it is sent.
 - A negative value is rejected at startup: `invalid --http-max-body-bytes -1: must not be negative; use 0 for no limit`.
+
+### --eval-timeout and --eval-max-timeout
+
+`--eval-timeout` sets how long the evaluation of one decision may take. A request can choose its own deadline with the `Sentrie-Timeout` header, up to `--eval-max-timeout`:
+
+```bash
+sentrie serve --eval-timeout 2s --eval-max-timeout 30s
+```
+
+Durations are written as `250ms`, `2s` or `1m30s`. Without `--eval-max-timeout`, a request can only shorten its deadline. A header with a longer deadline than allowed is answered with `400 Bad Request`. The `Sentrie-Timeout-Applied` header of a response names the deadline that was used.
 
 ### --capabilities
 
@@ -343,7 +349,7 @@ This will show:
 - The addresses and endpoints of the server
 - The path of each decision request
 
-Errors of a request are not logged. They are in its response.
+Errors of a request are in its response, not in the log. The exception is a decision that cannot be written as JSON or sent: the log says why.
 
 ### Log Levels
 

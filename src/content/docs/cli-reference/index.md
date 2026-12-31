@@ -104,7 +104,7 @@ sentrie serve [OPTIONS]
 | `--pack-location` | string   | `./`        | Directory containing policy files |
 | `--http-listen`   | []string | `["local"]` | Address(es) to listen on          |
 | `--http-max-body-bytes` | int | `1048576` | Largest request body to accept, in bytes; `0` disables the limit |
-| `--eval-timeout` | string | `10s` | Deadline for evaluating one decision; `0` disables it |
+| `--eval-timeout` | string | `10s` | Deadline for evaluating one decision; `0` disables it, unless `--eval-max-timeout` is set |
 | `--eval-max-timeout` | string | same as `--eval-timeout` | Longest deadline a request may ask for with the `Sentrie-Timeout` header |
 | `--capabilities` | string | - | Capabilities file limiting builtins and modules |
 | `--skip-engine-check` | bool | `false` | Do not check the pack's `[engine]` version constraint against this binary |
@@ -121,7 +121,7 @@ sentrie serve --http-port 8080
 # Start server with custom pack location
 sentrie serve --pack-location /path/to/policies
 
-# Start server on specific addresses
+# Start server on specific addresses of this machine
 sentrie serve --http-listen 127.0.0.1 --http-listen 192.168.1.100
 
 # Start server with debug logging
@@ -459,7 +459,7 @@ This will show:
 - The addresses and endpoints of the server
 - The path of each decision request
 
-Errors of a request are not logged. They are in its response.
+Errors of a request are in its response, not in the log. The exception is a decision that cannot be written as JSON or sent: the log says why.
 
 ### Performance Tuning
 
