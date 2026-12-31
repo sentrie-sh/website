@@ -288,7 +288,7 @@ Query parameters are parsed as run configuration (currently parsed but not used 
 
 Errors are returned using RFC 9457 Problem Details format with `Content-Type: application/problem+json`:
 
-**400 Bad Request** - malformed JSON, missing path, or a caller-side evaluation problem (for example a missing required fact):
+**400 Bad Request** - malformed JSON, missing path, or a caller-side evaluation problem (for example a missing required fact). This is the answer to a body that ends after `{"facts": {`:
 
 ```json
 {

@@ -73,7 +73,9 @@ sentrie bench user_management/user_access --fact-file ./facts.json
 
 **Default:** (empty - no file)
 
-Facts are merged the same way as for [`exec`](/cli-reference/exec): facts from `--fact-file` are loaded first, then each top-level key in `--facts` replaces the same key from the file. The replacement is of the whole top-level value, so a `user` object in `--facts` replaces the entire `user` object from the file rather than being merged into it.
+Facts are merged the same way as for [`exec`](/cli-reference/exec): facts from `--fact-file` are loaded first, then `--facts` is merged over them. Objects are merged key by key, and lists and other values are replaced whole.
+
+Each of the two must be JSON without anything that [a request must not contain](/running-sentrie/serving-policies#decision-evaluation). For example, a key that occurs twice in one of them is an error.
 
 ### `--benchtime`
 

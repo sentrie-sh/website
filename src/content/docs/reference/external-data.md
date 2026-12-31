@@ -76,7 +76,7 @@ One dataset can feed several declarations, and is loaded once. A declaration can
 
 ## What the Source Must Return
 
-- Status `200` and one JSON document of at most 16 MiB, with no name twice in the same object. Redirects are not followed, so give the final address.
+- Status `200` and one JSON document of at most 16 MiB. A name that occurs twice in an object, or text that is not valid Unicode, is refused, [as in facts](/running-sentrie/serving-policies#decision-evaluation). Redirects are not followed, so give the final address.
 - Preferably an `ETag`. Sentrie sends it back in `If-None-Match`, and a `304` confirms the data it already has.
 
 Each declaration checks the document against its own type. If a declaration rejects it, that declaration keeps its last value and the others take the new one.
@@ -205,7 +205,7 @@ A refused write changes nothing. The answer is a problem document that says why:
 
 | Status | Reason |
 | :----- | :----- |
-| `400` | The body is not one JSON document, names a key twice, or a `PATCH` is not an object. |
+| `400` | The body is not one JSON document, names a key twice, holds text that is not valid Unicode, or a `PATCH` is not an object. |
 | `401` | The token is missing or wrong. |
 | `404` | The port that the token belongs to has no such bind. |
 | `409` | A `PATCH` or `DELETE` came before the first `PUT`, or the dataset is not an object. |

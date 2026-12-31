@@ -302,7 +302,7 @@ The body of a decision request may not exceed `--http-max-body-bytes` (1 MiB by 
 }
 ```
 
-The `detail` names the limit in effect and `instance` is the request ID. A caller should treat a `413` as permanent for that payload and send fewer facts, or ask the operator to raise the limit. Data after the first JSON value is still ignored, as before, provided the whole body is within the limit.
+The `detail` names the limit in effect and `instance` is the request ID. A caller should treat a `413` as permanent for that payload and send fewer facts, or ask the operator to raise the limit. Within the limit, anything but white space after the JSON document is a `400`. See [Decision Evaluation](/running-sentrie/serving-policies#decision-evaluation).
 
 ### Health Endpoints
 
