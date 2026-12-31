@@ -3,7 +3,7 @@ title: "Sentrie CLI"
 description: "Command-line reference: sub-commands, global options, and exit codes."
 ---
 
-The Sentrie CLI runs policy evaluations, initializes packs, serves the HTTP API, and validates policy packs. All commands support the global options below.
+The Sentrie CLI runs policy evaluations, initializes packs, serves the HTTP API, and validates policy packs.
 
 ## Sub-Commands
 
@@ -17,12 +17,12 @@ The Sentrie CLI runs policy evaluations, initializes packs, serves the HTTP API,
 
 ## Global Options
 
-All commands support these options:
+Every command has `--help`. `--version` belongs to `sentrie` itself:
 
 | Option | Description | Default |
 | :--- | :--- | :--- |
 | `--help` | Show help for the command. | None |
-| `--version` | Show Sentrie version (`sentrie --version`). | None |
+| `--version` | Show the Sentrie version: `sentrie --version`. | None |
 
 The log level is set with [environment variables](#environment-variables), not with an option.
 
@@ -103,6 +103,10 @@ sentrie serve [OPTIONS]
 | `--http-port`     | int      | `7529`      | Port to listen on                 |
 | `--pack-location` | string   | `./`        | Directory containing policy files |
 | `--http-listen`   | []string | `["local"]` | Address(es) to listen on          |
+| `--http-max-body-bytes` | int | `1048576` | Largest request body to accept, in bytes; `0` disables the limit |
+| `--eval-timeout` | string | `10s` | Deadline for evaluating one decision; `0` disables it |
+| `--eval-max-timeout` | string | same as `--eval-timeout` | Longest deadline a request may ask for with the `Sentrie-Timeout` header |
+| `--capabilities` | string | - | Capabilities file limiting builtins and modules |
 | `--skip-engine-check` | bool | `false` | Do not check the pack's `[engine]` version constraint against this binary |
 
 #### Examples
@@ -118,7 +122,7 @@ sentrie serve --http-port 8080
 sentrie serve --pack-location /path/to/policies
 
 # Start server on specific addresses
-sentrie serve --http-listen 0.0.0.0 --http-listen 127.0.0.1
+sentrie serve --http-listen 127.0.0.1 --http-listen 192.168.1.100
 
 # Start server with debug logging
 SENTRIE_LOG_LEVEL=DEBUG sentrie serve
@@ -133,6 +137,8 @@ All commands respect these environment variables:
 | `SENTRIE_LOG_LEVEL` | Log level: `DEBUG`, `INFO`, `WARN` or `ERROR`                      | `INFO`  |
 | `SENTRIE_DEBUG`     | Enables debug logging when it is set, whatever its value           | not set |
 
+Log lines are written to stdout. Do not turn on debug logging when another program reads the output of `exec` or `bench`.
+
 #### Server Behavior
 
 When you start the server, it will:
@@ -141,7 +147,6 @@ When you start the server, it will:
 2. Parse and validate all `.sentrie` files
 3. Create an index of policies and rules
 4. Start the HTTP server on the specified port
-5. Log any errors
 
 #### Pack Loading
 
@@ -158,7 +163,7 @@ If the server encounters errors during startup:
 - **Policy parsing errors**: Server will not start, errors are logged
 - **Pack loading errors**: Server will not start, errors are logged
 - **Port binding errors**: Server will not start, error is logged
-- **Runtime errors**: Server continues running, errors are logged
+- **Errors of a request**: Server continues running, the error is in the response
 
 #### Graceful Shutdown
 
@@ -183,6 +188,7 @@ sentrie validate [OPTIONS]
 | Option            | Type   | Default | Description                       |
 | ----------------- | ------ | ------- | --------------------------------- |
 | `--pack-location` | string | `./`    | Directory containing policy files |
+| `--capabilities`  | string | -       | Capabilities file limiting builtins and modules |
 | `--skip-engine-check` | bool | `false` | Do not check the pack's `[engine]` version constraint against this binary |
 
 #### Examples
@@ -449,10 +455,11 @@ SENTRIE_LOG_LEVEL=DEBUG sentrie serve
 
 This will show:
 
-- Policy loading progress
-- Detailed error messages
-- Request/response logging
-- Performance metrics
+- How each policy file is parsed
+- The addresses and endpoints of the server
+- The path of each decision request
+
+Errors of a request are not logged. They are in its response.
 
 ### Performance Tuning
 
@@ -596,10 +603,7 @@ sentrie serve --pack-location ./policies --http-port 8080
 
 ### 4. Monitor Performance
 
-```bash
-# Enable debug logging to monitor performance
-SENTRIE_LOG_LEVEL=DEBUG sentrie serve
-```
+Measure how long a policy or rule takes with [`sentrie bench`](/cli-reference/bench).
 
 ### 5. Handle Errors Gracefully
 

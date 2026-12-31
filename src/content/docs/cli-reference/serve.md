@@ -75,7 +75,7 @@ sentrie serve --pack-location /path/to/policies
 Specifies the network addresses to listen on.
 
 ```bash
-sentrie serve --http-listen 0.0.0.0 --http-listen 127.0.0.1
+sentrie serve --http-listen 127.0.0.1 --http-listen 192.168.1.100
 ```
 
 **Default**: `["local"]` (localhost only)
@@ -229,7 +229,7 @@ If the server encounters errors during startup:
 - **Policy Parsing Errors**: Server will not start, errors are logged
 - **Pack Loading Errors**: Server will not start, errors are logged
 - **Port Binding Errors**: Server will not start, error is logged
-- **Runtime Errors**: Server continues running, errors are logged
+- **Errors of a Request**: Server continues running, the error is in the response
 
 ### Graceful Shutdown
 
@@ -339,10 +339,11 @@ SENTRIE_LOG_LEVEL=DEBUG sentrie serve
 
 This will show:
 
-- Policy loading progress
-- Detailed error messages
-- Request/response logging
-- Performance metrics
+- How each policy file is parsed
+- The addresses and endpoints of the server
+- The path of each decision request
+
+Errors of a request are not logged. They are in its response.
 
 ### Log Levels
 
@@ -420,10 +421,7 @@ policies/
 
 ### 3. Monitor Performance
 
-```bash
-# Enable debug logging to monitor performance
-SENTRIE_LOG_LEVEL=DEBUG sentrie serve
-```
+Measure how long a policy or rule takes with [`sentrie bench`](/cli-reference/bench).
 
 ### 4. Handle Errors Gracefully
 
