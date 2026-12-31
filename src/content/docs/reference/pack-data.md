@@ -76,12 +76,12 @@ A declaration goes in a namespace, next to its shapes and policies. The clauses 
 - The name shares the namespace with its policies, shapes, derives and child namespaces, so it must differ from all of them
 - `data` and `max_age` still work as ordinary names, for example `fact data: string`
 
-In this version a `default` is the only way to supply a value.
+A `default` comes with the pack. To supply a value from outside it, see [External Data](/reference/external-data). The `default` is then the fallback.
 
 ### Default Files
 
 - The path is relative to the pack root and must stay inside it. `..` and symbolic links that lead outside are rejected
-- The file holds exactly one JSON document and is at most 16 MiB
+- The file holds exactly one JSON document, in which no object has the same name twice, and is at most 16 MiB
 - Integers that fit in 64 bits are read exactly, as they are [in facts](/reference/arithmetic-operations#large-integers-in-facts)
 - Several declarations may name the same file
 
