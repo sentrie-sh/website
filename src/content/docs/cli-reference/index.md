@@ -153,7 +153,7 @@ When you start the server, it will:
 The server looks for policy files in the specified directory:
 
 - **Policy files**: `*.sentrie` - Sentrie policy files
-- **Pack file**: `sentrie.pack.toml` - Pack metadata (required)
+- **Pack file**: `sentrie.pack.toml` - Pack metadata (required, here or in a directory above)
 - **JavaScript modules**: `*.js` - JavaScript modules for `use` statements
 
 #### Error Handling
@@ -459,7 +459,7 @@ This will show:
 - The addresses and endpoints of the server
 - The path of each decision request
 
-Errors of a request are in its response, not in the log. The exception is a decision that cannot be written as JSON or sent: the log says why.
+Errors of a request are in its response, not in the log. The exception is a decision that cannot be written as JSON: the log says why. A connection that breaks while the answer is sent can be logged too.
 
 ### Performance Tuning
 

@@ -87,5 +87,5 @@ sentrie exec com/example/user_management/user_access --pack-location /path/to/my
 
 Before you rely on this in scripts or CI, keep a few boundaries in mind:
 
-- **Constraint:** Target must be `namespace/policy` or `namespace/policy/rule`; namespace and policy/rule must exist and the rule must be exported. Facts JSON keys must be declared fact names (not `as` aliases); types must satisfy the declared shapes. If `--pack-location` is omitted, the current directory is the pack root (must contain `*.sentrie` and `sentrie.pack.toml`).
+- **Constraint:** Target must be `namespace/policy` or `namespace/policy/rule`; namespace and policy/rule must exist and the rule must be exported. Facts JSON keys must be declared fact names (not `as` aliases); types must satisfy the declared shapes. If `--pack-location` is omitted, Sentrie starts from the current directory. The pack root is the nearest directory, from there upwards, that contains `sentrie.pack.toml`.
 - **Edge case:** Missing required fact → evaluation error; optional fact may be omitted if it has a default. Invalid or malformed JSON in `--facts` → CLI error. Invalid target (unknown namespace, policy, or rule) → error. At least one rule must be exported from the policy to be executable via `sentrie exec`.

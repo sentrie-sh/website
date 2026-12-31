@@ -63,8 +63,7 @@ sentrie serve --pack-location /path/to/policies
 **Requirements**:
 
 - Directory must exist
-- Directory must contain `.sentrie` policy files
-- Directory must contain a `sentrie.pack.toml` file
+- The directory, or one above it, must contain a `sentrie.pack.toml` file. The pack is loaded from where that file is.
 
 ### --http-listen
 
@@ -139,7 +138,7 @@ sentrie serve --http-max-body-bytes 4194304
 sentrie serve --eval-timeout 2s --eval-max-timeout 30s
 ```
 
-Durations are written as `250ms`, `2s` or `1m30s`. Without `--eval-max-timeout`, a request can only shorten its deadline. A header with a longer deadline than allowed is answered with `400 Bad Request`. The `Sentrie-Timeout-Applied` header of a response names the deadline that was used.
+Durations are written as `250ms`, `2s` or `1m30s`. Without `--eval-max-timeout`, a request can only shorten its deadline. A header with a longer deadline than allowed is answered with `400 Bad Request`. The `Sentrie-Timeout-Applied` header of a response names the deadline that was used, if there was one.
 
 ### --capabilities
 
@@ -225,7 +224,7 @@ The pack's `[engine]` version constraint is checked against the running binary a
 The server looks for the following files in the pack directory:
 
 - **Policy Files**: `*.sentrie` - Sentrie policy files
-- **Pack File**: `sentrie.pack.toml` - Pack metadata (required)
+- **Pack File**: `sentrie.pack.toml` - Pack metadata (required, here or in a directory above)
 - **JavaScript Modules**: `*.js` - JavaScript modules for `use` statements
 
 ### Error Handling
@@ -349,7 +348,7 @@ This will show:
 - The addresses and endpoints of the server
 - The path of each decision request
 
-Errors of a request are in its response, not in the log. The exception is a decision that cannot be written as JSON or sent: the log says why.
+Errors of a request are in its response, not in the log. The exception is a decision that cannot be written as JSON: the log says why. A connection that breaks while the answer is sent can be logged too.
 
 ### Log Levels
 
