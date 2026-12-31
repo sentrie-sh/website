@@ -1,6 +1,6 @@
 ---
 title: "External Data"
-description: "Load data from an HTTPS service into a policy pack, or push it into a running server: ports, binds, staleness and what a decision does without data."
+description: "Load data from an HTTPS service or a git repository into a policy pack, or push it into a running server: ports, binds, staleness and what a decision does without data."
 ---
 
 A pack [declares the data it needs](/reference/pack-data). The [runfile](/reference/runfile) says where that data comes from. Policies never fetch anything themselves, so the same pack can read a bundled file on your laptop and a live service in production.
@@ -50,7 +50,7 @@ Sentrie now loads `https://config.internal/v1/flags?env=prod` at startup and eve
 
 ## Ports
 
-A port is a connection to a source. You choose its name. This is a port that Sentrie loads data from; for one that receives data, see [Pushing Data](#pushing-data).
+A port is a connection to a source. You choose its name. This one loads data over HTTPS. Data can also come [from a git repository](#loading-from-git), or be [pushed](#pushing-data).
 
 | Key | Required | Meaning |
 | :-- | :------- | :------ |
@@ -69,7 +69,7 @@ A bind is one dataset on a port, and the declarations that it feeds. You choose 
 | Key | Required | Meaning |
 | :-- | :------- | :------ |
 | `port` | Yes | The name of the port. |
-| `path` | Yes | The path of the dataset under the port's `url`. It starts with `/` and can have a query. A bind on a push port has none. |
+| `path` | Yes | The path of the dataset under the port's `url`. It starts with `/` and can have a query. On a git port it names a file in the repository, and a bind on a push port has none. |
 | `data` | Yes | The full names of the declarations to feed. |
 
 One dataset can feed several declarations, and is loaded once. A declaration can be in only one bind.
@@ -107,6 +107,46 @@ Leave the default out if the pack must not decide without the real data. An empt
 `exec` and `bench` load every bind once and wait for all of them before they evaluate. Data that does not load has its `default`, and the command prints a warning. If it has none, the command fails. `bench` does not load again, so a run that lasts longer than a `max_age` fails.
 
 `validate` checks ports and binds against the pack. It loads nothing, and the token does not have to be set.
+
+## Loading From Git
+
+A git port loads JSON files from a branch or tag of a repository:
+
+```toml
+[port.policy_data]
+adapter = "git"
+url = "https://github.com/acme/policy-data.git"
+ref = "main"
+refresh = "1m"
+auth = { basic = { user = "x-access-token", password = { env = "POLICY_DATA_TOKEN" } } }
+
+[bind.teams]
+port = "policy_data"
+path = "data/teams.json"
+data = ["acme/authz/teams"]
+```
+
+`url`, `refresh` and the limits on the document are as for HTTPS. These keys differ:
+
+| Key | Required | Meaning |
+| :-- | :------- | :------ |
+| `adapter` | Yes | `"git"`. |
+| `ref` | Yes | The branch or tag to load. If the repository has both under that name, the load fails: write `refs/heads/<name>` or `refs/tags/<name>`. |
+| `timeout` | No | The limit on one load. `"30s"` by default. |
+| `auth` | No | A user name with a password, as above, or `{ bearer = { env = "NAME" } }`. GitHub and GitLab take a token as the password. Leave it out for a public repository. |
+
+`path` is the path of the file from the top of the repository, without a leading `/`.
+
+Every `refresh`, Sentrie asks which commit `ref` is at. It downloads the file only if the commit is a new one. The commit is the version in traces and in `/health/deep`, so you can look up exactly which data a decision used.
+
+:::note[Git must be installed]
+Sentrie runs the `git` command, version 2.31 or newer. `exec`, `bench` and `serve` do not start without it if they have to load data from git, so add it to your container image.
+
+It ignores the machine's own git settings, saved credentials and `.netrc`: only what the runfile says is sent. To trust your own certificate authority, set `GIT_SSL_CAINFO` to its certificate file.
+:::
+
+- Each bind loads on its own, so two files can come from different commits for a moment. Put values that must change together into one file.
+- SSH addresses, submodules, symbolic links and files in Git LFS are not supported.
 
 ## Pushing Data
 
@@ -226,7 +266,7 @@ Without a `max_age`, the last good value is used for as long as the source is do
 
 ## Seeing Which Data Was Used
 
-The root of a decision's trace lists the bind and the version of everything the decision read. The version is the source's `ETag`, or the SHA-256 of the document when there is none:
+The root of a decision's trace lists the bind and the version of everything the decision read. The version is the source's `ETag`, the commit for git, or the SHA-256 of the document when there is neither:
 
 ```json
 {
@@ -253,6 +293,8 @@ Error: [bind.flags]: data: the pack does not declare "com/example/flags/flag"
 Error: [port.config_api]: auth: environment variable CONFIG_TOKEN is not set
 Error: loading [bind.flags]: the source answered 401
 Error: loading [bind.flags]: the source did not answer in full within the timeout of 2s
+Error: loading [bind.teams]: the repository has no refs/heads/mian or refs/tags/mian
+Error: loading [bind.teams]: the source asks for credentials, or does not accept those of the port
 ```
 
 ## See Also
