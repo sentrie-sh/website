@@ -143,7 +143,7 @@ Policies contain rules and define the context for evaluation:
 
 ```sentrie
 policy user {
-  // rules go here
+  -- facts and rules go here
 }
 ```
 
@@ -179,6 +179,8 @@ Now that you have a basic understanding, explore:
 
 ```sentrie
 policy access {
+  fact user: document
+
   rule allow = default false when user.role in ["admin", "editor"] {
     yield true
   }
@@ -191,6 +193,9 @@ policy access {
 
 ```sentrie
 policy resource {
+  fact user: document
+  fact resource: document
+
   rule canRead = default false when user.role == "admin" or resource.owner == user.id {
     yield true
   }
@@ -208,6 +213,9 @@ policy resource {
 
 ```sentrie
 policy pricing {
+  fact user: document
+  fact product: document
+
   rule calculatePrice = default 0 {
     let basePrice = product.price
     let discount = user.isPremium ? 0.1 : 0.05

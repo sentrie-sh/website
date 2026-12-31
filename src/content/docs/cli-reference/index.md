@@ -21,10 +21,10 @@ All commands support these options:
 
 | Option | Description | Default |
 | :--- | :--- | :--- |
-| `--help`, `-h` | Show help for the command. | None |
-| `--version`, `-v` | Show Sentrie version. | None |
-| `--debug` | Enable debug logging. | `false` |
-| `--log-level` | Log level: DEBUG, INFO, WARN, ERROR. | `INFO` |
+| `--help` | Show help for the command. | None |
+| `--version` | Show Sentrie version (`sentrie --version`). | None |
+
+The log level is set with [environment variables](#environment-variables), not with an option.
 
 ## Exit Codes
 
@@ -121,18 +121,17 @@ sentrie serve --pack-location /path/to/policies
 sentrie serve --http-listen 0.0.0.0 --http-listen 127.0.0.1
 
 # Start server with debug logging
-sentrie serve --debug --log-level DEBUG
+SENTRIE_LOG_LEVEL=DEBUG sentrie serve
 ```
 
 #### Environment Variables
 
-The `serve` command respects these environment variables:
+All commands respect these environment variables:
 
-| Variable            | Description          | Default |
-| ------------------- | -------------------- | ------- |
-| `SENTRIE_DEBUG`     | Enable debug logging | `false` |
-| `SENTRIE_LOG_LEVEL` | Log level            | `INFO`  |
-| `SENTRIE_PORT`      | Default port         | `7529`  |
+| Variable            | Description                                                        | Default |
+| ------------------- | ------------------------------------------------------------------ | ------- |
+| `SENTRIE_LOG_LEVEL` | Log level: `DEBUG`, `INFO`, `WARN` or `ERROR`                      | `INFO`  |
+| `SENTRIE_DEBUG`     | Enables debug logging when it is set, whatever its value           | not set |
 
 #### Server Behavior
 
@@ -142,14 +141,14 @@ When you start the server, it will:
 2. Parse and validate all `.sentrie` files
 3. Create an index of policies and rules
 4. Start the HTTP server on the specified port
-5. Log startup information and any errors
+5. Log any errors
 
 #### Pack Loading
 
 The server looks for policy files in the specified directory:
 
 - **Policy files**: `*.sentrie` - Sentrie policy files
-- **Pack file**: `sentrie.pack.toml` - Pack metadata (optional)
+- **Pack file**: `sentrie.pack.toml` - Pack metadata (required)
 - **JavaScript modules**: `*.js` - JavaScript modules for `use` statements
 
 #### Error Handling
@@ -176,7 +175,7 @@ Validate a policy pack's structure, syntax, and type correctness.
 #### Syntax
 
 ```bash
-sentrie validate <FQN> [OPTIONS]
+sentrie validate [OPTIONS]
 ```
 
 #### Options
@@ -184,20 +183,16 @@ sentrie validate <FQN> [OPTIONS]
 | Option            | Type   | Default | Description                       |
 | ----------------- | ------ | ------- | --------------------------------- |
 | `--pack-location` | string | `./`    | Directory containing policy files |
-| `--facts`         | string | `{}`    | Facts for type checking           |
 | `--skip-engine-check` | bool | `false` | Do not check the pack's `[engine]` version constraint against this binary |
 
 #### Examples
 
 ```bash
-# Validate a policy pack
-sentrie validate user_management/user_access
-
-# Validate with facts for type checking
-sentrie validate user_management/user_access --facts '{"user":{"role":"admin"}}'
+# Validate the pack in the current directory
+sentrie validate
 
 # Validate from a specific location
-sentrie validate com/example/auth/access_control --pack-location ./policies
+sentrie validate --pack-location ./policies
 ```
 
 See the [validate command documentation](/cli-reference/validate) for details.
@@ -300,7 +295,7 @@ Errors are returned using RFC 9457 Problem Details format with `Content-Type: ap
 
 **500 Internal Server Error** - evaluation failed for an internal reason. Same Problem Details shape with `"status": 500`.
 
-**503 Service Unavailable** - the evaluation took longer than its deadline. Same Problem Details shape with `"status": 503`.
+**503 Service Unavailable** - the evaluation took longer than its deadline (on a single-rule request). Same Problem Details shape with `"status": 503`.
 
 **404 Not Found**
 
@@ -373,18 +368,21 @@ curl -X POST "http://localhost:7529/decision/com/example/billing/pricing/calcula
 Create a `sentrie.pack.toml` file in your pack directory:
 
 ```toml
-schema_version = "0.1.0"
+[schema]
+version = 1
+
+[pack]
 name = "my-policy-pack"
 version = "1.0.0"
 description = "My policy pack"
 license = "MIT"
 repository = "https://github.com/myorg/my-policy-pack"
 
-[engines]
-sentrie = "0.1.0"
-
-[authors]
+[pack.authors]
 "John Doe" = "john@example.com"
+
+[engine]
+sentrie = ">=0.0.5"
 
 [permissions]
 fs_read = ["/etc/passwd"]
@@ -394,31 +392,15 @@ net = ["http://example.com"]
 "custom" = "value"
 ```
 
+Only `[schema]` and `[pack]` are required. See [`sentrie.pack.toml`](/structure-of-a-policy-pack/packfile) for every setting.
+
 ### Environment Configuration
 
-Set environment variables for configuration:
+Set the log level with an environment variable. The port and everything else are options of `serve`:
 
 ```bash
-export SENTRIE_DEBUG=true
-export SENTRIE_LOG_LEVEL=DEBUG
-export SENTRIE_PORT=8080
-sentrie serve
-```
-
-### Logging Configuration
-
-Configure logging levels and output:
-
-```bash
-# Debug logging
-sentrie serve --debug
-
-# Custom log level
-sentrie serve --log-level WARN
-
-# Environment variable
-export SENTRIE_LOG_LEVEL=ERROR
-sentrie serve
+export SENTRIE_LOG_LEVEL=WARN
+sentrie serve --http-port 8080
 ```
 
 ## Troubleshooting
@@ -436,7 +418,7 @@ sentrie serve --http-port 8080
 #### Policy Not Found
 
 ```bash
-# Error: Policy 'com/example/auth/user' not found
+# Error: policy: com/example/auth/user: not found
 # Solution: Check namespace and policy names
 # Make sure the policy file exists and is valid
 ```
@@ -446,7 +428,7 @@ sentrie serve --http-port 8080
 ```bash
 # Error: Policy parsing failed
 # Solution: Check the policy file syntax
-# Use --debug for detailed error messages
+# The error names the file, line and column
 ```
 
 #### Pack Loading Failed
@@ -462,7 +444,7 @@ sentrie serve --http-port 8080
 Enable debug mode for detailed logging:
 
 ```bash
-sentrie serve --debug --log-level DEBUG
+SENTRIE_LOG_LEVEL=DEBUG sentrie serve
 ```
 
 This will show:
@@ -511,6 +493,8 @@ cd my-policy-pack
 namespace com/example/auth
 
 policy user {
+  fact user: document
+
   rule allow = default false when user.role == "admin" {
     yield true
   }
@@ -523,13 +507,13 @@ policy user {
 
 ```toml
 # sentrie.pack.toml
-schema_version = "0.1.0"
+[schema]
+version = 1
+
+[pack]
 name = "my-policy-pack"
 version = "1.0.0"
 description = "My policy pack"
-
-[engines]
-sentrie = "0.1.0"
 ```
 
 4. **Start the server**:
@@ -607,15 +591,14 @@ policies/
 ```bash
 # production.sh
 export SENTRIE_LOG_LEVEL=WARN
-export SENTRIE_PORT=8080
-sentrie serve --pack-location ./policies
+sentrie serve --pack-location ./policies --http-port 8080
 ```
 
 ### 4. Monitor Performance
 
 ```bash
 # Enable debug logging to monitor performance
-sentrie serve --debug --log-level DEBUG
+SENTRIE_LOG_LEVEL=DEBUG sentrie serve
 ```
 
 ### 5. Handle Errors Gracefully

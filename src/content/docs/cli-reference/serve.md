@@ -159,9 +159,8 @@ The `serve` command respects these environment variables:
 
 | Variable            | Description                          | Default |
 | ------------------- | ------------------------------------ | ------- |
-| `SENTRIE_DEBUG`     | Enable debug logging                 | `false` |
+| `SENTRIE_DEBUG`     | Enables debug logging when it is set, whatever its value | not set |
 | `SENTRIE_LOG_LEVEL` | Log level (DEBUG, INFO, WARN, ERROR) | `INFO`  |
-| `SENTRIE_PORT`      | Default port                         | `7529`  |
 
 ## Examples
 
@@ -187,8 +186,7 @@ sentrie serve --http-port 8080 --pack-location ./my-policies
 
 # Production setup with environment variables
 export SENTRIE_LOG_LEVEL=WARN
-export SENTRIE_PORT=8080
-sentrie serve --pack-location /etc/sentrie/policies --http-listen 0.0.0.0
+sentrie serve --pack-location /etc/sentrie/policies --http-listen 0.0.0.0 --http-port 8080
 ```
 
 ### Binding to all interfaces for production-style access
@@ -205,7 +203,7 @@ You want the server on specific IPs and more verbose logs for troubleshooting.
 
 ```bash
 # Listen on multiple addresses with debug logging
-sentrie serve --http-listen 127.0.0.1 --http-listen 192.168.1.100 --http-port 8080 --debug --log-level DEBUG
+SENTRIE_LOG_LEVEL=DEBUG sentrie serve --http-listen 127.0.0.1 --http-listen 192.168.1.100 --http-port 8080
 ```
 
 ---
@@ -221,7 +219,7 @@ The pack's `[engine]` version constraint is checked against the running binary a
 The server looks for the following files in the pack directory:
 
 - **Policy Files**: `*.sentrie` - Sentrie policy files
-- **Pack File**: `sentrie.pack.toml` - Pack metadata (optional)
+- **Pack File**: `sentrie.pack.toml` - Pack metadata (required)
 - **JavaScript Modules**: `*.js` - JavaScript modules for `use` statements
 
 ### Error Handling
@@ -310,7 +308,7 @@ sentrie serve --http-port 8080
 #### Policy Not Found
 
 ```bash
-# Error: Policy 'com/example/auth/user' not found
+# Error: policy: com/example/auth/user: not found
 # Solution: Check namespace and policy names
 # Make sure the policy file exists and is valid
 ```
@@ -320,7 +318,7 @@ sentrie serve --http-port 8080
 ```bash
 # Error: Policy parsing failed
 # Solution: Check the policy file syntax
-# Use --debug for detailed error messages
+# The error names the file, line and column
 ```
 
 #### Pack Loading Failed
@@ -336,7 +334,7 @@ sentrie serve --http-port 8080
 Enable debug mode for detailed logging:
 
 ```bash
-sentrie serve --debug --log-level DEBUG
+SENTRIE_LOG_LEVEL=DEBUG sentrie serve
 ```
 
 This will show:
@@ -405,8 +403,7 @@ The server includes several caching mechanisms:
 ```bash
 # production.sh
 export SENTRIE_LOG_LEVEL=WARN
-export SENTRIE_PORT=8080
-sentrie serve --pack-location ./policies
+sentrie serve --pack-location ./policies --http-port 8080
 ```
 
 ### 2. Organize Policies
@@ -425,7 +422,7 @@ policies/
 
 ```bash
 # Enable debug logging to monitor performance
-sentrie serve --debug --log-level DEBUG
+SENTRIE_LOG_LEVEL=DEBUG sentrie serve
 ```
 
 ### 4. Handle Errors Gracefully
@@ -465,6 +462,8 @@ cd my-policy-pack
 namespace com/example/auth
 
 policy user {
+  fact user: document
+
   rule allow = default false when user.role == "admin" {
     yield true
   }
@@ -477,13 +476,13 @@ policy user {
 
 ```toml
 # sentrie.pack.toml
-schema_version = "0.1.0"
+[schema]
+version = 1
+
+[pack]
 name = "my-policy-pack"
 version = "1.0.0"
 description = "My policy pack"
-
-[engines]
-sentrie = "0.1.0"
 ```
 
 4. **Start the server**:
@@ -505,7 +504,6 @@ curl -X POST "http://localhost:8080/decision/com/example/auth/user/allow" \
 ```bash
 # Production setup
 export SENTRIE_LOG_LEVEL=WARN
-export SENTRIE_PORT=8080
 sentrie serve \
   --pack-location /etc/sentrie/policies \
   --http-listen 0.0.0.0 \
@@ -516,14 +514,12 @@ sentrie serve \
 
 ```bash
 # Development setup
-sentrie serve \
-  --debug \
-  --log-level DEBUG \
+SENTRIE_LOG_LEVEL=DEBUG sentrie serve \
   --pack-location ./policies \
   --http-port 3000
 ```
 
 ### Runtime behavior
 
-- **Constraint:** Startup loads the pack from `--pack-location`, parses `*.sentrie`, validates, builds the index, then listens. Policy or pack errors prevent startup. SIGINT (Ctrl+C) and SIGTERM trigger graceful shutdown; SIGKILL does not. Environment variables `SENTRIE_DEBUG`, `SENTRIE_LOG_LEVEL`, `SENTRIE_PORT` can override when not set via flags. All output goes to stdout/stderr; no file logging by default.
+- **Constraint:** Startup loads the pack from `--pack-location`, parses `*.sentrie`, validates, builds the index, then listens. Policy or pack errors prevent startup. SIGINT (Ctrl+C) and SIGTERM trigger graceful shutdown; SIGKILL does not. The log level comes from the environment variables `SENTRIE_LOG_LEVEL` and `SENTRIE_DEBUG`; there is no flag for it. All output goes to stdout/stderr; no file logging by default.
 - **Edge case:** Port already in use → startup fails; use another `--http-port`. Invalid or missing pack directory or pack load/parse failure → startup fails. Listening on `0.0.0.0` exposes the server on all interfaces; secure with firewall, reverse proxy, and/or auth. HTTPS and auth are not provided by `serve`; use a reverse proxy. Full HTTP API schema and deployment details: [Running as a Service](/deployment-operations/running-as-service).
