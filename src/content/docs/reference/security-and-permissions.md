@@ -22,7 +22,7 @@ env     = ["VAR1", "VAR2"]
 
 - **fs_read:** List of strings. Declared and validated, not enforced yet. It does not limit which files the pack can read.
 - **net:** List of URIs (for example `https://api.example.com`). A value that is not a URI is rejected when the pack is loaded. Declared and validated, not enforced yet. It does not limit which hosts the pack can contact.
-- **env:** List of environment variable names that are exposed to the pack. Only these names are visible through the `env` object in TypeScript modules; other environment variables are not. This is enforced.
+- **env:** List of environment variable names that are exposed to the pack. Only these names are visible through the `env` object in TypeScript modules; other environment variables are not. The operator's [runfile](/reference/runfile) must grant them too. This is enforced.
 
 ## Configuration & Arguments
 
@@ -30,7 +30,7 @@ env     = ["VAR1", "VAR2"]
 | :--- | :--- | :------- | :------- | :---------- |
 | `fs_read` | list of strings | No | No | Declared filesystem paths. Parsed and validated only; nothing restricts file access. |
 | `net` | list of URIs | No | No | Declared network endpoints. Each entry must be a URI. Parsed and validated only; nothing restricts network access. |
-| `env` | list of strings | No | Yes | Environment variable names exposed to the pack. Default: none. Only these names are visible; other env vars are hidden. |
+| `env` | list of strings | No | Yes | Environment variable names exposed to the pack. Default: none. Only these names are visible, and only when the [runfile](/reference/capabilities#environment-variables) grants them too; other env vars are hidden. |
 
 ## Warnings
 
@@ -41,11 +41,11 @@ warning: pack permission "fs_read" is declared but not enforced yet; it gates no
 warning: pack permission "net" is declared but not enforced yet; it gates nothing in this release
 ```
 
-The warning never changes the exit status: the command still succeeds. Packs with no `[permissions]` section, empty lists, or only `env` print nothing.
+The warning never changes the exit status: the command still succeeds. Packs with no `[permissions]` section, empty lists, or only `env` do not print it. A pack that lists a variable under `env` gets a different warning when the runfile does not grant that variable; see [Environment variables](/reference/capabilities#environment-variables).
 
 ## Default behavior
 
-- **Environment:** If `env` is omitted or empty, no environment variables are exposed. TypeScript modules can see only the names listed in `env`.
+- **Environment:** If `env` is omitted or empty, no environment variables are exposed. TypeScript modules can see only the names listed in `env` that the runfile also grants.
 - **Filesystem:** Not enforced through `fs_read`. Pack-supplied TypeScript cannot read outside the pack root, but that confinement does not come from `fs_read`: `use` / `require` of `@local/...` (and relative paths normalized to `@local`) reject `..` escapes and symlinks that leave the pack.
 - **Network:** Not enforced through `net`. Declaring or omitting `net` does not change what a module can reach.
 
@@ -58,7 +58,12 @@ The warning never changes the exit status: the command still succeeds. Packs wit
 env = ["ORG_DSN", "REDIS_PASSWORD", "API_KEY"]
 ```
 
-Only these variable names are visible to the pack; others are not exposed.
+Only these variable names can be visible to the pack; others are not exposed. The operator grants them in the runfile:
+
+```toml
+[capabilities]
+env = ["ORG_DSN", "REDIS_PASSWORD", "API_KEY"]
+```
 
 ### Declared but not enforced
 

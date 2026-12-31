@@ -10,11 +10,12 @@ Sentrie is a deterministic policy engine that evaluates rules and returns decisi
 Use `sentrie serve` to start the HTTP API:
 
 ```bash
-sentrie serve --pack-location /etc/sentrie/policies --http-listen 0.0.0.0 --http-port 8080
+sentrie serve --pack-location /etc/sentrie/policies --run /etc/sentrie/sentrie.run.toml --http-listen 0.0.0.0 --http-port 8080
 ```
 
 Key points:
 
+- A pack may use only the builtins, modules and environment variables that the [runfile](/reference/runfile) grants. Keep the runfile outside the pack, and never use `--dev-capabilities` in production.
 - Sentrie serves plain HTTP; terminate TLS in a reverse proxy (e.g. nginx, Envoy) or API gateway.
 - Add authentication and authorization at the proxy/gateway layer before requests reach Sentrie.
 - Restrict which networks can reach the Sentrie service (firewalls, security groups, service mesh).
@@ -44,7 +45,7 @@ Recommendations:
 
 - **Confine the process at the OS level**: Because `fs_read` and `net` gate nothing, restrict file and network access with a container, a read-only filesystem and egress rules.
 - **Only run packs you trust**: Review a pack and its TypeScript modules before deploying it.
-- **Principle of least privilege for `env`**: Only list the environment variables a pack truly needs.
+- **Grant only what the pack needs**: List just the builtins, modules and environment variables it uses under [`[capabilities]`](/reference/capabilities) in the runfile. A variable reaches pack code only when the pack asks for it and the runfile grants it.
 - **Review permissions for each release**: Treat permission changes like code changes and review them in PRs.
 - **Keep secrets in env, not facts**: Let Sentrie read secrets from permitted environment variables instead of embedding them in facts.
 

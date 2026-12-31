@@ -247,6 +247,15 @@ A few things to keep in mind:
 
 See [Integers and Floats](/reference/types-and-values#integers-and-floats) for how Sentrie numbers behave.
 
+## Objects From Facts and Data
+
+Whoever writes facts or data also chooses the keys of the objects in them. So that a key such as `__proto__` cannot give an object properties it does not have, modules differ from plain JavaScript in two ways:
+
+- **`__proto__` is a key like any other.** Reading or assigning `x.__proto__` does not touch the prototype. Use `Object.getPrototypeOf` and `Object.setPrototypeOf` instead. `{ __proto__: base }` in an object literal still works.
+- **`Object.prototype` takes no new properties.** You can still add to other prototypes, such as `Array.prototype`.
+
+When a module merges objects from outside, name the keys it needs instead of copying all of them. A deep merge that follows a key such as `constructor` can still change shared objects for the rest of the call.
+
 ## Built-in Libraries
 
 Sentrie provides a comprehensive set of built-in TypeScript libraries for common operations:
