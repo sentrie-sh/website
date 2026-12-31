@@ -251,7 +251,7 @@ A request must mean the same to everyone who reads it, so these get a `400` ("In
 
 - a key that occurs twice in an object, such as `{"role": "user", "role": "admin"}`
 - anything after the JSON document
-- text that is not valid UTF-8
+- text that is not valid UTF-8, or that has half of a surrogate pair, such as `"\ud800"`. JavaScript writes that when a string was cut in the middle of an emoji
 
 A request body may be at most 1 MiB unless the server was started with a different `--http-max-body-bytes`. A larger body is answered with `413` and a [problem response](#error-responses) titled "Request Body Too Large" without evaluating anything.
 
