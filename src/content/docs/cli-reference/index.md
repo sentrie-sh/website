@@ -262,7 +262,7 @@ The response is a JSON object containing an array of decisions:
       "namespace": "com/example/auth",
       "rule": "isAdmin",
       "decision": {
-        "state": "TRUE",
+        "state": "true",
         "value": true
       },
       "attachments": {
@@ -274,7 +274,7 @@ The response is a JSON object containing an array of decisions:
 }
 ```
 
-Success is HTTP **200** with `decisions` only. Evaluation and request failures use RFC 9457 Problem Details (see below), not a 200 body with an `error` string.
+Success is HTTP **200** with `decisions` only. A request for a whole policy in which at least one rule failed is **207 Multi-Status**: it has the same body, and each failed rule carries an `error` object. See [When a Rule Fails](/running-sentrie/serving-policies#when-a-rule-fails). Other failures use RFC 9457 Problem Details (see below), not a 200 body with an `error` string.
 
 ##### Query Parameters
 
@@ -296,7 +296,11 @@ Errors are returned using RFC 9457 Problem Details format with `Content-Type: ap
 }
 ```
 
+**413 Request Entity Too Large** - the body is larger than `--http-max-body-bytes` (1 MiB by default). See [Request Body Too Large](/cli-reference/serve#request-body-too-large).
+
 **500 Internal Server Error** - evaluation failed for an internal reason. Same Problem Details shape with `"status": 500`.
+
+**503 Service Unavailable** - the evaluation took longer than its deadline. Same Problem Details shape with `"status": 503`.
 
 **404 Not Found**
 
@@ -305,7 +309,7 @@ Errors are returned using RFC 9457 Problem Details format with `Content-Type: ap
   "type": "https://sentrie.sh/problems/404",
   "title": "Invalid Path",
   "status": 404,
-  "detail": "Policy 'com/example/auth/user' not found",
+  "detail": "policy: com/example/auth/user: not found",
   "instance": "request-id-12345"
 }
 ```

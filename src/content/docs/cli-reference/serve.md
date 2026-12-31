@@ -260,7 +260,7 @@ Execute a specific rule with provided facts.
 ```bash
 curl -X POST "http://localhost:7529/decision/com/example/auth/user/allow" \
   -H "Content-Type: application/json" \
-  -d '{"user": {"role": "admin"}}'
+  -d '{"facts": {"user": {"role": "admin"}}}'
 ```
 
 A request for a whole policy (`/decision/{namespace}/{policy}`) answers `200` when every rule evaluated and `207 Multi-Status` when any rule failed; each failed rule carries an `error` object and the others are still returned, in no guaranteed order. See [Serving Policies](/running-sentrie/serving-policies#when-a-rule-fails).
@@ -497,7 +497,7 @@ sentrie serve --pack-location . --http-port 8080
 ```bash
 curl -X POST "http://localhost:8080/decision/com/example/auth/user/allow" \
   -H "Content-Type: application/json" \
-  -d '{"user": {"role": "admin"}}'
+  -d '{"facts": {"user": {"role": "admin"}}}'
 ```
 
 ### Production Deployment

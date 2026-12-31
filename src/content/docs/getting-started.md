@@ -27,12 +27,15 @@ Follow these steps to get started with Sentrie:
 
 Let's create a simple authorization policy to get familiar with Sentrie.
 
-### 1. Create a Policy Directory
+### 1. Create a Policy Pack
 
 ```bash
 mkdir my-first-policy
 cd my-first-policy
+sentrie init my-first-policy
 ```
+
+This creates `sentrie.pack.toml`, the file that makes the directory a policy pack.
 
 ### 2. Write Your First Policy
 
@@ -42,6 +45,8 @@ Create a file called `auth.sentrie`:
 namespace com/example/auth
 
 policy user {
+  fact user: document
+
   rule allow = default false when user.role == "admin" {
     yield true
   }
@@ -54,6 +59,7 @@ This policy:
 
 - Defines a namespace `com/example/auth`
 - Creates a policy called `user`
+- Declares the fact `user`, which each request has to supply
 - Has a rule `allow` that returns `true` only for admin users
 - Exports the `allow` decision for external evaluation
 
@@ -63,13 +69,7 @@ This policy:
 sentrie serve --pack-location .
 ```
 
-You should see output like:
-
-```
-INFO Starting Sentrie server on port 7529
-INFO Pack loaded: example
-INFO Server ready
-```
+The server now listens on port 7529. It prints nothing until it gets a request, so leave it running and open a second terminal.
 
 ### 4. Test Your Policy
 
@@ -78,32 +78,50 @@ Make a request to evaluate the policy:
 ```bash
 curl -X POST "http://localhost:7529/decision/com/example/auth/user/allow" \
   -H "Content-Type: application/json" \
-  -d '{"user": {"role": "admin", "name": "alice"}}'
+  -d '{"facts": {"user": {"role": "admin", "name": "alice"}}}'
 ```
 
 Response:
 
 ```json
 {
-  "decision": true,
-  "attachments": {}
+  "decisions": [
+    {
+      "policy": "user",
+      "namespace": "com/example/auth",
+      "rule": "allow",
+      "decision": { "state": "true", "value": true },
+      "attachments": {},
+      "trace": { ... }
+    }
+  ]
 }
 ```
+
+The `trace` shows how Sentrie arrived at the decision. It is shortened here.
 
 Try with a non-admin user:
 
 ```bash
 curl -X POST "http://localhost:7529/decision/com/example/auth/user/allow" \
   -H "Content-Type: application/json" \
-  -d '{"user": {"role": "user", "name": "bob"}}'
+  -d '{"facts": {"user": {"role": "user", "name": "bob"}}}'
 ```
 
 Response:
 
 ```json
 {
-  "decision": false,
-  "attachments": {}
+  "decisions": [
+    {
+      "policy": "user",
+      "namespace": "com/example/auth",
+      "rule": "allow",
+      "decision": { "state": "false", "value": false },
+      "attachments": {},
+      "trace": { ... }
+    }
+  ]
 }
 ```
 

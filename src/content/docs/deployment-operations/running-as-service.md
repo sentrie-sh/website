@@ -86,7 +86,7 @@ A request for a policy answers `207 Multi-Status` when any rule failed (also whe
 | Health | GET | `/health` | none |
 | Decision | POST | `/decision/{namespace}/{policy}[/{rule}]` | `{ "facts": { ... } }` |
 
-**Returns:** See schemas above. 200 for success; 207 when a rule of a policy request failed; 400 for invalid JSON or path, a missing required fact, a supplied fact of the wrong type, or a wrongly typed or missing `with` fact of an imported policy; 404 for unknown policy/rule; 405 for wrong method; 413 when the body is larger than `--http-max-body-bytes` (1 MiB by default); 500 for an evaluation error on a single-rule request.
+**Returns:** See schemas above. 200 for success; 207 when a rule of a policy request failed; 400 for invalid JSON or path, a missing required fact, a supplied fact of the wrong type, or a wrongly typed or missing `with` fact of an imported policy; 404 for unknown policy/rule; 405 for wrong method; 413 when the body is larger than `--http-max-body-bytes` (1 MiB by default); 500 for an evaluation error on a single-rule request; 503 when such a request exceeds its deadline.
 
 ## Examples in Action
 
@@ -114,7 +114,7 @@ curl -X POST "http://localhost:7529/decision/com/example/auth/user" \
 {
   "type": "https://sentrie.sh/problems/<code>",
   "title": "string",
-  "status": 400 | 404 | 405 | 500,
+  "status": 400 | 404 | 405 | 413 | 500 | 503,
   "detail": "string",
   "instance": "string"
 }
@@ -125,7 +125,9 @@ curl -X POST "http://localhost:7529/decision/com/example/auth/user" \
 | 400 | Bad request (invalid JSON, missing path). |
 | 404 | Policy or rule not found. |
 | 405 | Method not allowed (e.g. GET on /decision). |
+| 413 | Request body larger than `--http-max-body-bytes` (1 MiB by default). |
 | 500 | Internal error during evaluation of a single rule. |
+| 503 | Evaluation of a single rule exceeded its deadline. |
 
 ## Good to Know
 
