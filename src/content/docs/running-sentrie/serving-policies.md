@@ -92,6 +92,7 @@ A readiness probe. It checks the components the server depends on and reports a 
 | `executor`   | Whether the executor was initialized                                                                                         |
 | `js_runtime` | Whether the JavaScript registry was initialized and which built-in `@sentrie/*` modules are registered                       |
 | `pack`       | The pack `name` and `version`, and whether the pack directory can still be read                                              |
+| `data`       | Whether each [data declaration](/reference/pack-data/#data-that-is-not-ready) has a value, by full name, with its version     |
 
 The top-level `status` is `healthy` when every component is healthy and `unhealthy` otherwise. The HTTP status code follows it: `200 OK` when healthy, `503 Service Unavailable` when any component is unhealthy. Each unhealthy component also adds an entry to `errors`, which is an empty array when everything is healthy.
 
@@ -134,6 +135,13 @@ The top-level `status` is `healthy` when every component is healthy and `unhealt
       "name": "example-pack",
       "version": "1.2.3",
       "accessible": true
+    },
+    "data": {
+      "com/example/access/roles": {
+        "status": "healthy",
+        "bind": "default",
+        "version": "sha256:16475ff7a7b2f9191366b38543be08089fbe0a878ee403551043bc964a0cb6a1"
+      }
     }
   },
   "errors": []
@@ -142,7 +150,7 @@ The top-level `status` is `healthy` when every component is healthy and `unhealt
 
 **Unhealthy response (503):**
 
-This is the response when the pack directory is removed while the server is running. The `index`, `executor` and `js_runtime` components are the same as above and are left out here.
+This is the response when the pack directory is removed while the server is running. The `index`, `executor`, `js_runtime` and `data` components are the same as above and are left out here.
 
 ```json
 {
@@ -238,6 +246,12 @@ The `{target...}` parameter is the full path after `/decision/`:
 Each key in `facts` is a fact's **declared name**, the name written after `fact`, not its `as` alias. For `fact user: User as u`, send `user`; `u` is only the local name inside the policy. This is a breaking change from earlier versions, which keyed facts by alias, and there is no fallback: a request that sends `u` gets a `400` with `required fact not found: user`. A fact of the wrong type, such as a string for a `number`, also gets a `400` (`fact 'level': value x is not a number: invalid invocation`); it is the caller's mistake, so it is not reported per rule. See [Facts](/reference/facts).
 
 Integers in `facts` that fit in 64 bits are read exactly, so an ID such as `9007199254740993` is evaluated, compared and returned with every digit. A number outside the float range, such as `1e400`, is rejected with a `400` problem response ("Invalid JSON"). See [Large Integers in Facts](/reference/arithmetic-operations#large-integers-in-facts).
+
+A request must mean the same to everyone who reads it, so these get a `400` ("Invalid JSON") too, anywhere in the body. [External data](/reference/external-data#what-the-source-must-return) follows the same rules:
+
+- a key that occurs twice in an object, such as `{"role": "user", "role": "admin"}`
+- anything but white space after the JSON document
+- text that is not valid Unicode: bytes that are not UTF-8, or half an emoji, such as `"\ud800"`. In JavaScript, `JSON.stringify` writes that for a string that was cut in the middle of one
 
 A request body may be at most 1 MiB unless the server was started with a different `--http-max-body-bytes`. A larger body is answered with `413` and a [problem response](#error-responses) titled "Request Body Too Large" without evaluating anything.
 

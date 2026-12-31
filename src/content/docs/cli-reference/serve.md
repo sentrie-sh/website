@@ -8,10 +8,10 @@ When you need to evaluate policies over HTTP (e.g. from a backend or API gateway
 Here is the basic syntax:
 
 ```bash
-sentrie serve [--pack-location <PATH>] [--http-port <INT>] [--http-listen <ADDR> ...] [--http-max-body-bytes <INT>] [--capabilities <PATH>]
+sentrie serve [--pack-location <PATH>] [--http-port <INT>] [--http-listen <ADDR> ...] [--http-max-body-bytes <INT>] [--data-port <INT>] [--data-listen <ADDR> ...] [--run <PATH>] [--dev-capabilities]
 ```
 
-All options are optional: pack directory defaults to the current directory, port to `7529`, listen address to localhost (`--http-listen local`), the request body limit to 1 MiB, and capabilities to allow everything.
+All options are optional: pack directory defaults to the current directory, port to `7529`, listen address to localhost (`--http-listen local`), and the request body limit to 1 MiB. Without a [runfile](/reference/runfile) the pack is granted nothing, so a pack that uses builtins or modules needs `--run`.
 
 ## Configuration & Arguments
 
@@ -23,7 +23,10 @@ You can customize where the pack is loaded from and how the server listens using
 | `--pack-location` | string   | `./`        | Directory containing policy files |
 | `--http-listen`   | []string | `["local"]` | Address(es) to listen on          |
 | `--http-max-body-bytes` | int | `1048576` | Largest request body to accept, in bytes; `0` means no limit |
-| `--capabilities` | path | -  | [Capabilities file](/reference/capabilities) limiting the builtins and modules the pack may use; default: allow everything |
+| `--data-port` | int | `7530` | Port to accept [pushed data](/reference/external-data#pushing-data) on |
+| `--data-listen` | []string | `["local"]` | Address(es) to accept pushed data on |
+| `--run` | path | -  | [Runfile](/reference/runfile) saying what the pack may use; default: `SENTRIE_RUN` |
+| `--dev-capabilities` | bool | `false`  | Let the pack use everything it asks for; development only |
 | `--skip-engine-check` | bool | `false`  | Do not check the pack's `[engine]` version constraint against this binary |
 
 **Returns:** Process runs until SIGINT/SIGTERM (graceful shutdown). Exit non-zero on startup failure (e.g. port in use, pack load or parse error). HTTP API base: `http://<listen>:<port>`; see [Running as a Service](/deployment-operations/running-as-service) for request/response format.
@@ -135,23 +138,42 @@ sentrie serve --http-max-body-bytes 4194304
 - `0` disables the limit. Use it only behind a proxy that enforces its own limit, because an unlimited body lets any caller make the server read as much as it is sent.
 - A negative value is rejected at startup: `invalid --http-max-body-bytes -1: must not be negative; use 0 for no limit`.
 
-### --capabilities
+### --data-port and --data-listen
 
-Path to a [capabilities file](/reference/capabilities) that limits the builtins and `@sentrie/*` modules the pack may use, and whether it may load its own TypeScript files.
+Where the server accepts [pushed data](/reference/external-data#pushing-data). It listens there only if a bind in the runfile uses a push port. `--data-listen` takes the same values as [`--http-listen`](#http-listen).
 
 ```bash
-sentrie serve --pack-location ./policies --capabilities ./capabilities.json
+sentrie serve --run ./sentrie.run.toml --data-listen 10.0.0.5 --data-port 9000
 ```
 
-**Default**: none (everything is allowed)
+**Default**: port `7530`, on localhost only
 
-The whole pack is checked against the file before the server starts listening. If the pack uses anything the file does not grant, including an `import` inside its own TypeScript, `serve` does not start, and the error names the source location:
+**Errors**: If the address cannot be bound, `serve` exits non-zero with `invalid or unusable --data-listen/--data-port: <cause>`.
+
+### --run
+
+Path to a [runfile](/reference/runfile), which lists the builtins, modules and environment variables the pack may use, and whether it may load its own TypeScript files.
+
+```bash
+sentrie serve --pack-location ./policies --run ./sentrie.run.toml
+```
+
+**Default**: the file named by `SENTRIE_RUN`. Without either, nothing is granted.
+
+The whole pack is checked against the runfile before the server starts listening. If the pack uses anything the runfile does not grant, including an `import` inside its own TypeScript, `serve` does not start, and the error names the source location:
 
 ```text
-Error: policy.sentrie:4:3-41: module "@sentrie/time": not granted by the capabilities file
+Error: policy.sentrie:5:3-44: module "@sentrie/hash": not granted by the runfile
+grant it under [capabilities] in a runfile given with --run or SENTRIE_RUN; while developing, exec, serve and bench also take --dev-capabilities
 ```
 
-An invalid capabilities file also stops `serve` from starting.
+An invalid runfile also stops `serve` from starting.
+
+### --dev-capabilities
+
+Lets the pack use everything it asks for, for development. It prints a warning and marks the trace of every decision. See [While developing](/reference/runfile#while-developing).
+
+**Default**: `false`
 
 ## Environment Variables
 
@@ -162,6 +184,7 @@ The `serve` command respects these environment variables:
 | `SENTRIE_DEBUG`     | Enable debug logging                 | `false` |
 | `SENTRIE_LOG_LEVEL` | Log level (DEBUG, INFO, WARN, ERROR) | `INFO`  |
 | `SENTRIE_PORT`      | Default port                         | `7529`  |
+| `SENTRIE_RUN`       | [Runfile](/reference/runfile), when `--run` is not given | - |
 
 ## Examples
 
@@ -279,7 +302,7 @@ The body of a decision request may not exceed `--http-max-body-bytes` (1 MiB by 
 }
 ```
 
-The `detail` names the limit in effect and `instance` is the request ID. A caller should treat a `413` as permanent for that payload and send fewer facts, or ask the operator to raise the limit. Data after the first JSON value is still ignored, as before, provided the whole body is within the limit.
+The `detail` names the limit in effect and `instance` is the request ID. A caller should treat a `413` as permanent for that payload and send fewer facts, or ask the operator to raise the limit. Within the limit, anything but white space after the JSON document is a `400`. See [Decision Evaluation](/running-sentrie/serving-policies#decision-evaluation).
 
 ### Health Endpoints
 
@@ -293,7 +316,7 @@ curl http://localhost:7529/health
 {"check_id":"DGCLX53IVFPHMGJKCA65FXONN5","status":"healthy","time":"2026-10-31T09:15:57Z"}
 ```
 
-**GET** `/health/deep` is a readiness probe. It reports the status of the `index`, `executor`, `js_runtime` and `pack` components and an `errors` array, and returns `503 Service Unavailable` when any component is unhealthy (`200 OK` otherwise). Both endpoints are unauthenticated, like the rest of the API. See [Serving Policies](/running-sentrie/serving-policies#deep-health-check) for the full response format.
+**GET** `/health/deep` is a readiness probe. It reports the status of the `index`, `executor`, `js_runtime`, `pack` and `data` components and an `errors` array, and returns `503 Service Unavailable` when any component is unhealthy (`200 OK` otherwise). Both endpoints are unauthenticated, like the rest of the API. See [Serving Policies](/running-sentrie/serving-policies#deep-health-check) for the full response format.
 
 ## Troubleshooting
 
@@ -508,6 +531,7 @@ export SENTRIE_LOG_LEVEL=WARN
 export SENTRIE_PORT=8080
 sentrie serve \
   --pack-location /etc/sentrie/policies \
+  --run /etc/sentrie/sentrie.run.toml \
   --http-listen 0.0.0.0 \
   --http-port 8080
 ```
@@ -520,7 +544,8 @@ sentrie serve \
   --debug \
   --log-level DEBUG \
   --pack-location ./policies \
-  --http-port 3000
+  --http-port 3000 \
+  --dev-capabilities
 ```
 
 ### Runtime behavior
