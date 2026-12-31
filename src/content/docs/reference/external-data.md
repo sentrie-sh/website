@@ -137,14 +137,12 @@ data = ["acme/authz/teams"]
 
 `path` is the path of the file from the top of the repository, without a leading `/`.
 
-Every `refresh`, Sentrie asks which commit `ref` is at. It downloads the file only if the commit is a new one. The commit is the version in traces and in `/health/deep`, so you can look up exactly which data a decision used.
+Every `refresh`, Sentrie asks which commit `ref` is at. It downloads the file only if the commit is a new one, and checks it against the commit's id. The commit is the version in traces and in `/health/deep`, so you can look up exactly which data a decision used.
 
-:::note[Git must be installed]
-Sentrie runs the `git` command, version 2.31 or newer. `exec`, `bench` and `serve` do not start without it if they have to load data from git, so add it to your container image.
+Sentrie reads the repository itself, so you do not have to install git. It ignores the machine's own git settings, saved credentials and `.netrc`: only what the runfile says is sent.
 
-It ignores the machine's own git settings, saved credentials and `.netrc`: only what the runfile says is sent. To trust your own certificate authority, set `GIT_SSL_CAINFO` to its certificate file.
-:::
-
+- The source must speak version 2 of the git protocol over HTTPS, as GitHub and GitLab do.
+- Redirects are not followed, so write the address in full. GitLab needs the `.git` at its end.
 - Each bind loads on its own, so two files can come from different commits for a moment. Put values that must change together into one file.
 - SSH addresses, submodules, symbolic links and files in Git LFS are not supported.
 
@@ -294,7 +292,7 @@ Error: [port.config_api]: auth: environment variable CONFIG_TOKEN is not set
 Error: loading [bind.flags]: the source answered 401
 Error: loading [bind.flags]: the source did not answer in full within the timeout of 2s
 Error: loading [bind.teams]: the repository has no refs/heads/mian or refs/tags/mian
-Error: loading [bind.teams]: the source asks for credentials, or does not accept those of the port
+Error: loading [bind.teams]: commit 02e10867634d1cbdc2a4fb578ac839b81a314142 has no file "data/teams.json"
 ```
 
 ## See Also
