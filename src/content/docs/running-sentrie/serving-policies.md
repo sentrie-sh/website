@@ -247,6 +247,12 @@ Each key in `facts` is a fact's **declared name**, the name written after `fact`
 
 Integers in `facts` that fit in 64 bits are read exactly, so an ID such as `9007199254740993` is evaluated, compared and returned with every digit. A number outside the float range, such as `1e400`, is rejected with a `400` problem response ("Invalid JSON"). See [Large Integers in Facts](/reference/arithmetic-operations#large-integers-in-facts).
 
+A request must mean the same to everyone who reads it, so these get a `400` ("Invalid JSON") too, as they do in [external data](/reference/external-data):
+
+- a key that occurs twice in an object, such as `{"role": "user", "role": "admin"}`
+- anything after the JSON document
+- text that is not valid UTF-8
+
 A request body may be at most 1 MiB unless the server was started with a different `--http-max-body-bytes`. A larger body is answered with `413` and a [problem response](#error-responses) titled "Request Body Too Large" without evaluating anything.
 
 **Query Parameters:**
